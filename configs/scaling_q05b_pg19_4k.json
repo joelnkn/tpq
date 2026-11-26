@@ -1,0 +1,95 @@
+{
+  "model": "Qwen/Qwen2.5-0.5B",
+  "dtype": "float16",
+  "device_map": "auto",
+  "dataset": "pg19",
+  "ctx_len": 4096,
+  "eval_len": 256,
+  "n_samples": 16,
+  "n_books": 8,
+  "record_error": true,
+  "passkey": {
+    "n_per_depth": 5,
+    "depths": [
+      0.1,
+      0.3,
+      0.5,
+      0.7,
+      0.9
+    ]
+  },
+  "configs": {
+    "KIVI-2 (K2 + V2)": {
+      "method": "compose",
+      "n_sink": 4,
+      "k_bits": 2,
+      "k_mode": "channel",
+      "n_recent_fp": 32,
+      "v_mode": "quant",
+      "v_bits": 2
+    },
+    "K2 + V4": {
+      "method": "compose",
+      "n_sink": 4,
+      "k_bits": 2,
+      "k_mode": "channel",
+      "n_recent_fp": 32,
+      "v_mode": "quant",
+      "v_bits": 4
+    },
+    "K4 + V2": {
+      "method": "compose",
+      "n_sink": 4,
+      "k_bits": 4,
+      "k_mode": "channel",
+      "n_recent_fp": 32,
+      "v_mode": "quant",
+      "v_bits": 2
+    },
+    "K2 + V VQ": {
+      "method": "compose",
+      "n_sink": 4,
+      "k_bits": 2,
+      "k_mode": "channel",
+      "n_recent_fp": 32,
+      "v_mode": "vq",
+      "cb_bits": 4,
+      "grid": {
+        "vq_sub": [
+          4,
+          8
+        ],
+        "vq_codes": [
+          64,
+          256
+        ]
+      }
+    },
+    "K2 + V VQ cb16": {
+      "method": "compose",
+      "n_sink": 4,
+      "k_bits": 2,
+      "k_mode": "channel",
+      "n_recent_fp": 32,
+      "v_mode": "vq",
+      "vq_sub": 8,
+      "vq_codes": 64
+    },
+    "K4 + V VQ": {
+      "method": "compose",
+      "n_sink": 4,
+      "k_bits": 4,
+      "k_mode": "channel",
+      "n_recent_fp": 32,
+      "v_mode": "vq",
+      "cb_bits": 4,
+      "vq_sub": 4,
+      "grid": {
+        "vq_codes": [
+          64,
+          256
+        ]
+      }
+    }
+  }
+}

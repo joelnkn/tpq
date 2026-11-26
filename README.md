@@ -1,0 +1,34 @@
+# kvcluster
+
+Simulating and probing compressed KV caches in Hugging Face causal LMs. The main question is whether clustering the value cache (per-sequence vector or product quantization) beats scalar KV quantization such as KIVI at the same memory.
+
+## Layout
+
+| Path | What it is |
+|---|---|
+| `kvcluster/` | The library. It has these parts: <ul><li>`attention.py`: a drop-in HF attention function that simulates a compressed cache in one forward pass.</li><li>`compress.py`: the compression methods. These are eviction, merging, k-means, value clustering, quantization and the `compose` pipeline.</li><li>`quantize.py`: scalar and product quantization.</li><li>`costs.py`: a memory and MAC cost model.</li><li>`eval.py`: perplexity on wikitext or PG-19, plus passkey retrieval.</li><li>`probe.py`: per-head structure probes.</li><li>`runner.py`: a resumable JSONL sweep runner.</li><li>`report.py`: tables and plots.</li></ul> |
+| `scripts/` | `build_*notebook.py` generates the Colab notebooks with the package embedded. The other scripts are local entry points. `sweep.py` runs a `configs/*.json` file. |
+| `configs/` | Sweep configs for `scripts/sweep.py`. |
+| `*.ipynb` | Generated Colab notebooks. Their saved outputs are the experiment record. |
+| `results/` | Results from local runs (JSONL), and CSVs copied out of the Colab notebook outputs. |
+
+## Setup
+
+```bash
+uv sync                      # creates .venv from pyproject.toml / uv.lock
+uv run python scripts/sweep.py configs/smoke_local.json results/smoke_local.jsonl
+```
+
+## Notebooks (Colab)
+
+Colab can't see local files, so each notebook embeds the `kvcluster` package. After changing the library, rebuild the notebook:
+
+```bash
+uv run python scripts/build_scaling_notebook.py   # -> kv_vq_scaling.ipynb
+```
+
+Rebuilding overwrites saved outputs, so copy any results you need into `results/` first.
+
+## Caveats
+
+Quantization is simulated: values are quantized and then dequantized in fp16. Memory comes from the cost model in `costs.py`, not from measurement. Continuation tokens stay exact. Timings measure the simulator, not real kernels.

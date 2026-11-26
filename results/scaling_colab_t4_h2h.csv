@@ -1,0 +1,5 @@
+model,ctx,full_ppl,kivi_mem,kivi_ppl,kivi_pk,vq_same_mem_cfg,vq_same_mem_mem,vq_same_mem_ppl,vq_same_mem_pk,vq_same_q_cfg,vq_same_q_mem,vq_same_q_ppl,vq_same_q_pk,mem_saving_vs_kivi
+Qwen2.5-1.5B,8192,14.861,0.191,15.438,1.0,K4 + V VQ [vq_codes=256],0.173,15.468,0.68,,,,,
+Qwen2.5-3B,1024,14.095,0.216,14.368,1.0,"K2 + V VQ [vq_codes=256,vq_sub=8]",0.188,14.311,1.0,"K2 + V VQ [vq_codes=256,vq_sub=4]",0.172,14.359,0.96,0.203
+Qwen2.5-3B,4096,11.87,0.195,12.29,1.0,K4 + V VQ [vq_codes=256],0.181,12.339,0.96,,,,,
+Qwen2.5-3B,8192,13.118,0.191,13.451,0.96,"K2 + V VQ [vq_codes=256,vq_sub=8]",0.119,13.657,1.0,,,,,

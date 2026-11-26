@@ -1,0 +1,41 @@
+{
+  "dtype": "float32",
+  "device_map": null,
+  "record_error": true,
+  "ratios": [
+    0.0625,
+    0.25
+  ],
+  "configs": {
+    "snapkv": {
+      "method": "snapkv",
+      "n_sink": 4,
+      "n_recent": 16
+    },
+    "kmeans k": {
+      "method": "kmeans",
+      "n_sink": 4
+    },
+    "value_cluster V": {
+      "method": "value_cluster",
+      "feature": "v",
+      "n_sink": 4
+    },
+    "quant 4b": {
+      "method": "quant",
+      "n_bit": 4,
+      "group_size": 32
+    }
+  },
+  "model": "Qwen/Qwen2.5-0.5B",
+  "dataset": "wikitext",
+  "ctx_len": 512,
+  "eval_len": 64,
+  "n_samples": 2,
+  "passkey": {
+    "n_per_depth": 1,
+    "depths": [
+      0.5
+    ]
+  }
+}
