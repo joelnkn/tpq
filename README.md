@@ -6,10 +6,11 @@ Simulating and probing compressed KV caches in Hugging Face causal LMs. The main
 
 | Path | What it is |
 |---|---|
-| `kvcluster/` | The library. It has these parts: <ul><li>`attention.py`: a drop-in HF attention function that simulates a compressed cache in one forward pass.</li><li>`compress.py`: the compression methods. These are eviction, merging, k-means, value clustering, quantization and the `compose` pipeline.</li><li>`quantize.py`: scalar and product quantization.</li><li>`costs.py`: a memory and MAC cost model.</li><li>`eval.py`: perplexity on wikitext or PG-19, plus passkey retrieval.</li><li>`probe.py`: per-head structure probes.</li><li>`runner.py`: a resumable JSONL sweep runner.</li><li>`report.py`: tables and plots.</li></ul> |
+| `kvcluster/` | The library. It has these parts: <ul><li>`attention.py`: a drop-in HF attention function that simulates a compressed cache in one forward pass.</li><li>`compress.py`: the compression methods. These are eviction, merging, k-means, value clustering, quantization and the `compose` pipeline.</li><li>`quantize.py`: scalar and product quantization.</li><li>`costs.py`: a memory and MAC cost model.</li><li>`eval.py`: perplexity on wikitext or PG-19, plus passkey retrieval.</li><li>`probe.py`: per-head structure probes.</li><li>`runner.py`: a resumable JSONL sweep runner.</li><li>`report.py`: tables and plots.</li><li>`vtrain.py`: trained discrete vs low-rank value caches (see `PLAN.md`).</li></ul> |
 | `scripts/` | `build_*notebook.py` generates the Colab notebooks with the package embedded. The other scripts are local entry points. `sweep.py` runs a `configs/*.json` file. |
 | `configs/` | Sweep configs for `scripts/sweep.py`. |
 | `*.ipynb` | Generated Colab notebooks. Their saved outputs are the experiment record. |
+| `PLAN.md` | Current research plan: idea, baseline, decision rule. |
 | `results/` | Results from local runs (JSONL), and CSVs copied out of the Colab notebook outputs. |
 
 ## Setup

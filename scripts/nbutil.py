@@ -38,8 +38,10 @@ class Notebook:
         """pip + bootstrap (embedded kvcluster) cells. Returns the package hash."""
         b64, h = pkg_blob()
         self.code('''
-# Colab already has torch; only these need installing / upgrading.
-!pip install -q -U transformers accelerate datasets
+# Colab already has torch; only these need installing / upgrading (skipped outside Colab).
+import os
+if os.path.exists("/content"):
+    get_ipython().system("pip install -q -U transformers accelerate datasets")
 ''')
         self.code('''
 # Bootstrap the kvcluster package.
