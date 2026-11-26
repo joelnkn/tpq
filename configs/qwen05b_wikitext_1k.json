@@ -1,0 +1,78 @@
+{
+  "dtype": "float16",
+  "device_map": "auto",
+  "record_error": true,
+  "ratios": [
+    0.03,
+    0.0625,
+    0.125,
+    0.25,
+    0.5
+  ],
+  "configs": {
+    "streaming": {
+      "method": "streaming",
+      "n_sink": 4
+    },
+    "snapkv": {
+      "method": "snapkv",
+      "n_sink": 4,
+      "n_recent": 16
+    },
+    "pool (by pos)": {
+      "method": "pool",
+      "n_sink": 4
+    },
+    "kmeans k": {
+      "method": "kmeans",
+      "n_sink": 4
+    },
+    "kmeans kv": {
+      "method": "kmeans",
+      "n_sink": 4,
+      "feature": "kv"
+    },
+    "vgroup lse_fit": {
+      "method": "kmeans",
+      "n_sink": 4,
+      "feature": "v",
+      "key_rep": "lse_fit",
+      "obs_window": 64
+    },
+    "value_cluster V": {
+      "method": "value_cluster",
+      "feature": "v",
+      "n_sink": 4
+    },
+    "value_cluster K": {
+      "method": "value_cluster",
+      "feature": "k",
+      "n_sink": 4
+    },
+    "quant 4b": {
+      "method": "quant",
+      "n_bit": 4,
+      "group_size": 32
+    },
+    "quant 2b": {
+      "method": "quant",
+      "n_bit": 2,
+      "group_size": 32
+    }
+  },
+  "model": "Qwen/Qwen2.5-0.5B",
+  "dataset": "wikitext",
+  "ctx_len": 1024,
+  "eval_len": 128,
+  "n_samples": 32,
+  "passkey": {
+    "n_per_depth": 5,
+    "depths": [
+      0.1,
+      0.3,
+      0.5,
+      0.7,
+      0.9
+    ]
+  }
+}

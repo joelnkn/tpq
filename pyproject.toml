@@ -1,0 +1,24 @@
+[project]
+name = "kvcluster"
+version = "0.1.0"
+description = "Simulate and probe clustered / compressed KV caches in HF causal LMs"
+requires-python = ">=3.10"
+dependencies = [
+    "torch>=2.2",
+    "transformers>=4.53",
+    "accelerate",
+    "datasets",
+    "pandas",
+    "matplotlib",
+    "tqdm",
+]
+
+[dependency-groups]
+dev = ["ipykernel", "jupyter"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["kvcluster"]

@@ -1,0 +1,34 @@
+# Python / environment
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# OS / editors
+.DS_Store
+.vscode/
+.idea/
+
+# Secrets
+.env
+.env.*
+*.token
+
+# Hugging Face / dataset caches if pointed inside the repo
+.cache/
+hf_cache/
+
+# Run logs and throwaway local runs (results themselves are committed)
+*.log
+results/smoke_*.jsonl
+
+# Course lab notebook this project was adapted from (large, not part of the project)
+Manu_lab4_quantization.ipynb
