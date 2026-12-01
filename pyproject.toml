@@ -11,6 +11,7 @@ dependencies = [
     "pandas",
     "matplotlib",
     "tqdm",
+    "lm-eval[ruler]>=0.4.13",
 ]
 
 [dependency-groups]
@@ -22,3 +23,11 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["kvcluster"]
+
+# torch + its CUDA libraries come from PyTorch's CDN: PyPI's file CDN is throttled to ~0.5 MB/s
+# from Engaging (download.pytorch.org: ~80 MB/s). Same torch release, CUDA 13.2 build.
+# Not `explicit`, so it is searched before PyPI: everything it mirrors (torch's CUDA wheels,
+# triton, a few small libs) comes from there; the rest falls through to PyPI.
+[[tool.uv.index]]
+name = "pytorch-cu132"
+url = "https://download.pytorch.org/whl/cu132"

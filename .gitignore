@@ -32,3 +32,7 @@ results/smoke_*.jsonl
 
 # Course lab notebook this project was adapted from (large, not part of the project)
 Manu_lab4_quantization.ipynb
+
+# Slurm job logs
+logs/
+results/kvb/*smoke*

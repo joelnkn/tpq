@@ -20,6 +20,19 @@ uv sync                      # creates .venv from pyproject.toml / uv.lock
 uv run python scripts/sweep.py configs/smoke_local.json results/smoke_local.jsonl
 ```
 
+## Engaging cluster (Slurm)
+
+```bash
+source slurm/env.sh                 # module + uv; all caches on ~/orcd/scratch/.cache, checkpoints in ~/orcd/pool/tinyml
+sbatch slurm/sync.sbatch            # (re)build .venv after dependency changes; also runs the CPU smoke test
+sbatch slurm/run.sbatch python ...  # any command on 1 GPU (mit_normal_gpu); pin a type with --gres=gpu:h200:1
+slurm/interactive.sh [h200] [4:00:00]   # interactive GPU shell
+sbatch slurm/jupyter.sbatch         # Jupyter on a GPU node; tunnel command in logs/jupyter-<id>.out
+slurm/kvb_submit.sh <stage>         # KV-bottleneck experiment stages (PLAN.md): prefetch, smoke, select, main, ruler
+```
+
+Don't run `uv sync` on the login node: uv's per-wheel file locks on NFS make it crawl. `sync.sbatch` puts the uv cache on the node's local disk. Logs go to `logs/`.
+
 ## Notebooks (Colab)
 
 Colab can't see local files, so each notebook embeds the `kvcluster` package. After changing the library, rebuild the notebook:
