@@ -13,7 +13,7 @@ from .compress import METHODS, CompressedKV, get_method, merge_clusters, registe
 from .eval import (evaluate, evaluate_passkey, passkey_samples, free_memory, kv_cache_bytes, load_model, pg19_windows, plot_sweep,
                    sweep, wikitext_windows)
 from .kmeans import batched_kmeans
-from . import analysis, costs, presets, probe, report, runner
+from . import analysis, costs, presets, probe, report, runner, vqcmp
 
 __all__ = [
     "CompressionConfig", "capture_qkv", "compression", "install", "register_attention",

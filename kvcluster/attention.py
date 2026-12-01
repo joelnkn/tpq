@@ -68,6 +68,7 @@ class _State:
     cfg: CompressionConfig | None = None
     stats: Stats = Stats()
     capture_layers: set[int] | None = None
+    layer: int | None = None          # layer currently being compressed (for per-layer methods)
 
 
 STATE = _State()
@@ -126,6 +127,7 @@ def kvcluster_attention(module, query, key, value, attention_mask, scaling=None,
     q_obs = query[:, :, p - w:p]                                    # (B,Hq,w,D)
     q_obs = q_obs.reshape(b, hkv, g * w, d).reshape(b * hkv, g * w, d) if w > 0 else None
     method = get_method(cfg.method)
+    STATE.layer = layer
     comp = method(
         kp.reshape(b * hkv, p, d), vp.reshape(b * hkv, p, d), q_obs,
         budget=cfg.budget_for(p), scaling=scale, **cfg.method_kwargs,
@@ -140,7 +142,10 @@ def kvcluster_attention(module, query, key, value, attention_mask, scaling=None,
     s = tq - p
     qs = query[:, :, p:]
     k_all = torch.cat([kc, key[:, :, p:]], 2)
-    v_all = torch.cat([vc, value[:, :, p:]], 2)
+    v_suf = value[:, :, p:]
+    if comp.encode_v is not None:  # decode-time tokens are stored compressed too
+        v_suf = comp.encode_v(v_suf.reshape(b * hkv, tq - p, d)).reshape(b, hkv, tq - p, d).to(value.dtype)
+    v_all = torch.cat([vc, v_suf], 2)
     dtype = torch.float32 if cfg.upcast else query.dtype
     causal = torch.full((s, s), float("-inf"), device=query.device).triu(1)
     mask = torch.cat([bias.float().expand(b, hkv, s, c), causal.expand(b, hkv, s, s)], -1)
