@@ -1,17 +1,35 @@
 # kvcluster
 
-Simulating and probing compressed KV caches in Hugging Face causal LMs. The main question is whether clustering the value cache (per-sequence vector or product quantization) beats scalar KV quantization such as KIVI at the same memory.
+Compressed KV caches in Hugging Face causal LMs.
+
+**Current project: learned product VQ vs FSQ in a trained KV bottleneck** (Qwen3-0.6B). The K/V projections are replaced by `encoder → quantizer → decoder`. Only the bottleneck is trained, and the two quantizers are compared at equal bits per token.
+
+| To find | Read |
+|---|---|
+| The question, setup, pre-registered rules and follow-ups F1–F5 | `PLAN.md` |
+| Current results, with paired CIs and the outcome of each rule | `results/kvb/SUMMARY.md`. Regenerate it with `.venv/bin/python scripts/kvb_report.py`. |
+| What the result files and their fields mean | `results/kvb/README.md` |
+| Prior work and how our methods relate to it, plus systems caveats | `METHODS.md`, `LITREVIEW.md` |
+
+Earlier phases, kept for the record:
+- value clustering vs KIVI scaling runs
+- per-sequence vs shared codebooks
+- trained discrete vs low-rank values
+
+They use the rest of the library, the notebooks and the other files in `results/`. `METHODS.md` "Our methods" summarizes their outcomes.
 
 ## Layout
 
 | Path | What it is |
 |---|---|
-| `kvcluster/` | The library. It has these parts: <ul><li>`attention.py`: a drop-in HF attention function that simulates a compressed cache in one forward pass.</li><li>`compress.py`: the compression methods. These are eviction, merging, k-means, value clustering, quantization and the `compose` pipeline.</li><li>`quantize.py`: scalar and product quantization.</li><li>`costs.py`: a memory and MAC cost model.</li><li>`eval.py`: perplexity on wikitext or PG-19, plus passkey retrieval.</li><li>`probe.py`: per-head structure probes.</li><li>`runner.py`: a resumable JSONL sweep runner.</li><li>`report.py`: tables and plots.</li><li>`vtrain.py`: trained discrete vs low-rank value caches (see `PLAN.md`).</li></ul> |
-| `scripts/` | `build_*notebook.py` generates the Colab notebooks with the package embedded. The other scripts are local entry points. `sweep.py` runs a `configs/*.json` file. |
+| `kvcluster/` | The library. It has these parts: <ul><li>`attention.py`: a drop-in HF attention function that simulates a compressed cache in one forward pass.</li><li>`compress.py`: the compression methods. These are eviction, merging, k-means, value clustering, quantization and the `compose` pipeline.</li><li>`quantize.py`: scalar and product quantization.</li><li>`costs.py`: a memory and MAC cost model.</li><li>`eval.py`: perplexity on wikitext or PG-19, plus passkey retrieval.</li><li>`probe.py`: per-head structure probes.</li><li>`runner.py`: a resumable JSONL sweep runner.</li><li>`report.py`: tables and plots.</li><li>`vtrain.py`: trained discrete vs low-rank value caches (earlier phase).</li><li>`kvb.py`: **current project**: the trained KV bottleneck (FSQ, product VQ, post-hoc PQ), its training and evals.</li></ul> |
+| `scripts/` | `kvb_train.py`, `kvb_ruler.py`, `kvb_report.py` and `kvb_smoke.py` belong to the current project. `build_*notebook.py` generates the Colab notebooks with the package embedded. `sweep.py` runs a `configs/*.json` file. |
 | `configs/` | Sweep configs for `scripts/sweep.py`. |
 | `*.ipynb` | Generated Colab notebooks. Their saved outputs are the experiment record. |
-| `PLAN.md` | Current research plan: idea, baseline, decision rule. |
-| `results/` | Results from local runs (JSONL), and CSVs copied out of the Colab notebook outputs. |
+| `PLAN.md` | Current research plan: idea, baseline, decision rule, follow-ups. |
+| `METHODS.md`, `LITREVIEW.md` | Prior work, our methods so far, and systems caveats. |
+| `slurm/` | Engaging job scripts. `kvb_submit.sh <stage>` submits the current project's runs. |
+| `results/` | `kvb/` holds the current project's results (see its README). Everything else comes from earlier phases: local-run JSONL and CSVs copied out of the Colab notebooks. |
 
 ## Setup
 
