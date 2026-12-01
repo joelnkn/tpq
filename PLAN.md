@@ -108,7 +108,7 @@ fp16: 0.9365 BPB, RULER 0.750. FSQ 16× RULER matches Transformer-FSQ (0.32), so
 
 ## Follow-up runs (before option B)
 
-Four questions the main grid can't answer. Each run is one training job (15M tokens, same recipe)
+Five questions the main grid can't answer. Each run is one training job (15M tokens, same recipe)
 plus one RULER job. Submit with `slurm/kvb_submit.sh followup`.
 
 **F1. Width control: is it the codebook, or just a wider latent?** At equal bits, VQ (8 bits per
@@ -166,6 +166,22 @@ Rule: compare against learned `vq_r16_ds4` and `fsq_r16` (paired CIs).
   quantization; codebook learning is unnecessary. Next arm: a fixed lattice codebook (E8 / TurboQuant-style).
 - Learned clearly better → the claim is "learned codebooks".
 - Frozen ≤ FSQ → a data-fitted but static codebook is not enough; learning is the whole effect.
+
+**F5. Post-hoc codebook baseline: train normally, quantize after.** The unmodified pretrained
+model (its own k_proj/v_proj, nothing trained), with a product-VQ codebook fit by k-means to its
+actual [k; v] (pre-k_norm, pre-RoPE, the same point our bottleneck replaces) on the same 32K
+calibration tokens. Same bytes: 8 bits per chunk, C=256, so the chunk width is set by the budget:
+4 / 8 / 16 dims of the 2048-dim [k; v] at 8× / 16× / 32× (`--quant pq`).
+
+| run | spec |
+|---|---|
+| `pq_r8_s0`, `pq_r16_s0`, `pq_r32_s0` | m = 512 / 256 / 128 chunks over [k; v] |
+
+This is our own implementation of the standard training-free codebook approach (the family of
+CommVQ / VecInfer, without their extras), so the comparison is like-for-like rather than taken
+from other papers. Report it next to trained FSQ and trained VQ at each ratio (paired CIs). The
+question is how much training the bottleneck buys over quantizing the original cache with the
+same kind of codebook.
 
 **Cost.** 6 runs. Training is 15–55 min each, RULER 1.5–2.5 h each (as in the main grid), so
 ~15–18 GPU-hours; with the 2-GPU per-user cap, ~9–10 h wall clock. Every job fits in 6 h.

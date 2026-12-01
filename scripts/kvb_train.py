@@ -22,7 +22,8 @@ from kvcluster import kvb  # noqa: E402
 p = argparse.ArgumentParser()
 p.add_argument("--model", default="Qwen/Qwen3-0.6B-Base")
 p.add_argument("--fp16", action="store_true", help="evaluate the unmodified model only")
-p.add_argument("--quant", choices=["fsq", "vq"])
+p.add_argument("--quant", choices=["fsq", "vq", "pq"],
+               help="pq = post-hoc baseline: k-means product VQ on the unmodified model's [k; v], no training")
 p.add_argument("--ratio", type=float, help="compression vs fp16 K+V (8, 16, 32)")
 p.add_argument("--L", type=int, default=16)
 p.add_argument("--C", type=int, default=256)
@@ -50,7 +51,7 @@ a = p.parse_args()
 if not a.fp16 and (a.quant is None or a.ratio is None):
     p.error("--quant and --ratio are required unless --fp16")
 name = a.name or ("fp16" if a.fp16 else
-                  f"{a.quant}_r{a.ratio:g}" + (f"_ds{a.ds}" if a.quant == "vq" else "") + f"_t{a.tokens:g}_s{a.seed}")
+                  f"{a.quant}_r{a.ratio:g}" + (f"_ds{a.ds}" if a.quant == "vq" else "") + ("" if a.quant == "pq" else f"_t{a.tokens:g}") + f"_s{a.seed}")
 res_dir = os.path.join(os.path.dirname(__file__), "..", "results", "kvb")
 os.makedirs(res_dir, exist_ok=True)
 res_path = os.path.join(res_dir, f"{name}.json")
@@ -62,6 +63,8 @@ if os.path.exists(res_path) and not a.force:
         sys.exit(0)
     print(f"{res_path} is from an unfinished run; redoing it", flush=True)
 
+if a.quant == "pq":  # nothing to train: fit the codebook, evaluate once
+    a.tokens, a.no_eval_init = 0, True
 torch.manual_seed(a.seed)
 dev = "cuda" if torch.cuda.is_available() else "cpu"
 from transformers import AutoModelForCausalLM, AutoTokenizer  # noqa: E402
@@ -128,6 +131,7 @@ if a.tokens > 0:
     t0 = time.time()
     out["train_log"] = kvb.train(model, chunks, bns, micro_bs=a.micro_bs, accum=a.accum, lr=a.lr, wd=a.wd)
     meta["train_sec"] = time.time() - t0
+if a.tokens > 0 or a.quant == "pq":
     ck_dir = os.path.join(os.environ.get("KV_POOL", "checkpoints"), "kvb", name)
     os.makedirs(ck_dir, exist_ok=True)
     torch.save({"spec": spec, "model": a.model, "beta": a.beta, "state": kvb.bottleneck_state(bns)},

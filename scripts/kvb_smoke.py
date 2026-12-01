@@ -30,7 +30,7 @@ with torch.no_grad():
     ref_logits = ref(ids[:2]).logits
 assert kvb.fp16_bytes(ref) == 128
 
-for quant, ratio, ds in [("fsq", 8, 2), ("vq", 8, 2), ("vq", 4, 4)]:  # last: G'=128 > hidden=64
+for quant, ratio, ds in [("fsq", 8, 2), ("vq", 8, 2), ("vq", 4, 4), ("pq", 8, 2)]:  # vq r4: G'=128 > hidden=64
     model = fresh()
     spec = kvb.make_spec(model, quant, ratio, ds=ds)
     assert spec["bits"] == 1024 // ratio, spec
@@ -58,11 +58,19 @@ for quant, ratio, ds in [("fsq", 8, 2), ("vq", 8, 2), ("vq", 4, 4)]:  # last: G'
     inc = torch.stack(steps[:-1], 1)
     assert torch.allclose(inc, full[:, 15:23], atol=1e-4), (inc - full[:, 15:23]).abs().max()
 
+    if quant == "pq":  # post-hoc: without the quantizer, the bottleneck is exactly the original k/v
+        attn = model.model.layers[0].self_attn
+        x = calib[0][:32]
+        with torch.no_grad():
+            ident = bns[0].dec(bns[0].enc(x))
+            ref_kv = torch.cat([attn.k_proj.orig(x), attn.v_proj.orig(x)], -1)
+        assert torch.allclose(ident, ref_kv, atol=1e-5), "pq encoder/decoder != original k/v projections"
     before = [bn.enc.weight.clone() for bn in bns]
     cb_before = bns[0].quant.codebook.clone() if quant == "vq" else None
-    log = kvb.train(model, ids, bns, micro_bs=2, accum=2, lr=1e-3, log_every=1)
-    assert len(log) == 2
-    assert any(not torch.equal(b, bn.enc.weight) for b, bn in zip(before, bns)), "encoder did not train"
+    if quant != "pq":
+        log = kvb.train(model, ids, bns, micro_bs=2, accum=2, lr=1e-3, log_every=1)
+        assert len(log) == 2
+        assert any(not torch.equal(b, bn.enc.weight) for b, bn in zip(before, bns)), "encoder did not train"
     if quant == "vq":
         assert not torch.equal(cb_before, bns[0].quant.codebook), "codebook did not update"
         assert log[-1]["aux"] > 0
