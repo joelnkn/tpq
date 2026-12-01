@@ -1,96 +1,109 @@
-# Plan: trained discrete values vs trained low-rank values
+# Plan: learned-codebook VQ vs FSQ in a trained KV bottleneck
 
-## What we learned so far, and what we drop
+Rewritten 2026-11-30 after the literature review (`LITREVIEW.md`). The previous plan (trained discrete vs trained low-rank *values*) is mostly answered by Transformer-FSQ (arXiv 2611.09598). Its discrete arm is a linear encoder plus 16-level scalar rounding. That is exactly our old low-rank arm, and it beats fine-tuned Palu/TransMLA beyond ~8–12× compression. The previous plan is kept in git history (`7750b38`).
 
-The original idea was to group tokens with similar values and give each group one representative key. That only works when one key can stand in for the whole group, i.e. exp(q·k_G) ≈ Σᵢ exp(q·kᵢ) for the queries that matter. That holds in two cases:
+## The question
 
-1. **The keys in the group are similar too.** Then this is ordinary KV merging, which already exists (CaM, D2O, KVMerger).
-2. **The keys are orthogonal and attention picks at most one of them.** Our probes on Qwen2.5-0.5B say pretrained models don't look like this:
-   - values are close to full rank
-   - keys within a value group are not orthogonal
-   - summed representative keys fail
+> At equal bytes per token, in a trained KV bottleneck, does a **learned product-VQ codebook** beat **FSQ** (fixed per-coordinate grid)?
 
-Clustering separately for each sequence (k-means at prefill, a codebook stored per sequence) is also dropped. It has no sensible decode-time story, and a shared codebook beats it on cost. Once that's removed, what's left is post-training vector quantization, which is established work: CQ, MILLION, VecInfer, CommVQ.
+Transformer-FSQ chose FSQ and explicitly did not train a learned-VQ quantizer ("Gumbel and EMA relaxations we did not evaluate"). Its only VQ baseline, VecInfer, is training-free. Papers that do train KV codebooks (LoopVQ, CommVQ) freeze everything else and have no FSQ or low-rank baseline.
 
-From here on, the structure has to be **trained into the model**. We stop hoping pretrained models already have it.
+Why VQ might win:
+- **Their own ablation hints at it.** At fixed bytes, 16 levels per coordinate beat both 4 and 256. Coarse scalar grids lose at ~2 bits/dim, and joint coding is what fixes that in rate-distortion terms.
+- **Decode compute.** A codebook index can be pre-multiplied through W_v and W_O, so value aggregation becomes a weighted histogram over C entries.
 
-## The idea
+Why it might not:
+- codebook collapse
+- in vision, FSQ ≈ VQ
+- the trained encoder may absorb whatever advantage VQ has
 
-**Discrete values.** Each attention head's value vector is chosen from a small, learned table that is shared across all sequences. The table is fixed after training. The cache stores only the table indices. With m chunks of C entries, that's m·log2(C) bits per token per head, against 16·D bits for fp16 (1,024 bits for Qwen2.5-0.5B, D = 64).
+## Setup (both arms identical except the quantizer)
 
-- New tokens are assigned to the nearest entry. Nothing is per-sequence.
-- Each entry can be pre-multiplied by the head's output projection. Decoding then adds each token's attention weight into its entry's bin and does one small matrix multiply with the precomputed table.
+**Model.** Qwen3-0.6B-Base, the paper's smallest model, so their tables give a reference.
+- 28 layers, 8 KV heads, head dim 128, QK-norm.
+- fp16 K+V costs 4,096 bytes per token per layer.
 
-## The right baseline: low-rank values, trained the same way
+**Bottleneck (per layer, following Transformer-FSQ).**
+- `x` is the residual stream after `input_layernorm`, i.e. the input to `k_proj`/`v_proj`.
+- `z = Q(E x + b_e)` gives one code per token per layer, shared by K, V and all KV heads.
+- `[k; v] = D z + b_d`, then the model's own `k_norm` and RoPE apply to `k`.
+- `k_proj`/`v_proj` are replaced. Everything else is frozen.
+- Departures from the paper (both arms get them equally):
+  - We add encoder and decoder biases.
+  - We train on C4 instead of ClimbMix.
 
-The natural alternative way to spend the same bits is a few continuous numbers per token: project the value to r dimensions and store each at 4 bits. That's what Palu does post-hoc and what MLA does by design. Low-rank values also fold into the output projection (MLA's "absorption"), so the speed trick isn't unique to discrete values.
+**Init (closed form, both arms).**
+- Encoder rows are the top PCA directions of calibration residuals, each scaled per direction. FSQ: 1σ at a third of the tanh range. VQ: unit variance.
+- If the VQ latent is wider than the hidden size (1,024), a random orthonormal mixing is applied.
+- VQ codebooks start from k-means on the encoded calibration latents.
+- Decoder: ridge regression (λ = 1) from quantized latents to the original `[k_proj x; v_proj x]`.
+- Calibration: 32,768 tokens.
 
-**The only question this experiment answers:**
+**Quantizers.**
+- **FSQ:** tanh-bounded, L = 16 levels (4 bits per coordinate), straight-through gradient. G coordinates cost 4G bits.
+- **VQ:** G' coordinates split into m chunks of `ds` dims, each with its own C-entry codebook, costing m·log2(C) bits.
+  - Codebooks are updated by EMA (decay 0.99), not by gradient.
+  - Commitment loss β = 0.25. Dead entries are restarted from random batch latents.
+  - Straight-through gradient to the encoder.
 
-> At equal bits per token, after identical training, do discrete values beat low-rank values?
+**Budgets (bytes per token per layer; all integers, no per-token metadata).**
 
-If not, discrete values add nothing over low-rank compression and we stop.
+| Ratio vs fp16 | Bytes | FSQ G (4 b/dim) | VQ (C=256, ds=2): m, G' | VQ (C=256, ds=4): m, G' |
+|---|---|---|---|---|
+| 8× | 512 | 1024 | 512, 1024 | 512, 2048 |
+| 16× | 256 | 512 | 256, 512 | 256, 1024 |
+| 32× | 128 | 256 | 128, 256 | 128, 512 |
 
-## Experiment
+VQ geometry (ds = 2, 4 bits/dim, the same rate per dim as FSQ; or ds = 4, 2 bits/dim with twice the dims) is picked once, at 16×, by short runs. FSQ's L = 16 was picked by the paper's own ablation, so the two arms get comparable tuning.
 
-| | Discrete | Low-rank |
+**Training.** Frozen backbone, LM (next-token cross-entropy) loss, as in the paper.
+- 15M tokens = 0.025 tokens per parameter, the paper's smallest budget.
+- C4 `en` train shard 0, 1,024-token packed sequences, 16,384 tokens per step (~915 steps).
+- AdamW: peak LR 1e-5, weight decay 0.28, 5% warmup then cosine (the paper's recipe). The LR is a flag; if a short check shows 1e-5 is far too low at this budget, raise it for both arms equally and record that here.
+
+## Evaluation (all held out from training)
+
+| Metric | Data | Role |
 |---|---|---|
-| Value storage, 32 bits/token/head | best of: 4 chunks × 256 entries, or 8 chunks × 16 entries | best of: 8 dims × 4 bits, or 16 dims × 2 bits (PCA dims, fixed learned scales) |
-| How the split is chosen | lowest KL to the original model, untrained, on held-out *training* text (never on the eval sets) | same |
-| Value cache vs fp16 | 1/32 | 1/32 |
-| Starting point, also evaluated with no training | k-means on the model's values (≈ CQ / VecInfer) | PCA of the model's values plus a per-channel clip search (≈ Palu) |
-| Trained | the table (VQ-VAE updates, a loss pulling values toward their entry with β = 0.1, unused entries restarted) + LoRA | the projections and scales + LoRA |
+| Bits per byte | 128 × 1,024-token windows of C4 validation | **Primary.** Paired bootstrap over windows. |
+| RULER | 13 tasks × 50 items at 8,192 tokens (lm-eval-harness), as in the paper | **Primary.** Paired bootstrap over items. |
+| Perplexity | wikitext-2 test, 64 × 1,024 | Secondary |
+| Perplexity | PG-19, 16 × 8,192, beyond training length | Secondary |
 
-Choosing the split matters. In a local check, low-rank did clearly better at 16 dims × 2 bits than at 8 dims × 4 bits, so fixing one split in advance would have weakened the baseline.
+Reference points, all evaluation only:
+- the fp16 model
+- each arm at its closed-form init (0 training tokens), to show how much training adds per quantizer
 
-**Shared by both arms:**
-- **Model:** Qwen2.5-0.5B. Keys stay fp16, so only values differ between the arms.
-- **Every token's value is replaced,** prompt and generated alike. The model's ordinary forward pass is the evaluation; there's no cache simulator.
-- **Loss:** KL divergence to the unmodified model (the teacher is the same weights with every modification switched off), as in LLM-QAT. So the reference is the original model, and there is no fine-tuned control arm to run.
-- **LoRA:** rank 16 on every linear layer. In the low-rank arm, the value projection is replaced instead of getting LoRA.
-- **Data:** about 10M tokens of C4 web text in 1,024-token sequences, streamed from one shard (FineWeb-Edu streaming stalled in testing). Both arms see the same tokens in the same order.
-- **Optimizer:** AdamW, learning rate 2e-4 with warmup then cosine decay, 16 sequences per step, gradient clipping at 1.0.
+## Runs
 
-**Evaluation, on data unseen in training:**
-- **Primary:** wikitext-2 test perplexity and KL to the original model, over 64 windows of 1,024 tokens.
-- **Long context:** PG-19 perplexity over 8 windows of 4,096 tokens. This is beyond the training length, to check that the codes generalize.
-- **Retrieval:** passkey at 4k context, 20 prompts.
-- **Zero-shot:** ARC-Easy and HellaSwag, 500 items each.
+1. **Smoke test.** A tiny random Qwen3 on CPU (`scripts/kvb_smoke.py`), then one 1-minute GPU job.
+2. **VQ geometry selection** at 16×: ds = 2 vs ds = 4, 3M tokens each. Pick by C4 validation BPB.
+3. **Main grid:** {FSQ, VQ-best} × {8×, 16×, 32×} at 15M tokens, giving 6 runs. Each run also evaluates its own init.
+4. **RULER** for each of the 6 checkpoints and the fp16 model.
 
-**Runs: two training runs.**
-- The original model and both untrained starting points only need evaluation.
-- Choosing each family's split is evaluation only: four quick builds, no training.
-- The second bit level (8 bits per token: one code of 256 entries or 2 chunks × 16 entries, vs 2 dims × 4 bits or 4 dims × 2 bits) runs only if the first result is positive.
-- A second seed is needed only if the margin is close.
+Estimated cost: well under 1 GPU-hour per training run on H100/H200, ~10–15 GPU-hours total. Every job fits in `mit_normal_gpu`'s 6-hour limit.
 
 ## Decision rule (fixed before running)
 
-**Discrete values win** if trained wikitext perplexity is lower than trained low-rank's, the 95% paired bootstrap interval of the per-window NLL difference excludes 0, and PG-19 agrees in sign.
+**VQ wins** if, at 2 of the 3 ratios, both hold:
+- VQ's C4 BPB is lower than FSQ's, with the 95% paired bootstrap interval excluding 0;
+- VQ's RULER mean is not lower than FSQ's (its interval includes 0 or favors VQ).
 
-- **Win:** run the 8-bit level and a second seed to confirm.
-- **Loss or tie:** stop. Discrete values offer nothing that low-rank doesn't. Write up the negative results: the pretrained structure is absent, and training doesn't make discrete values better than low-rank.
+Then:
+- **Win:** follow up with option B from `LITREVIEW.md` (LoRA + KL distillation, 2×2 at one ratio), a second seed, and Qwen3-1.7B.
+- **Tie:** report as "learned codebooks don't beat FSQ in trained KV bottlenecks". That is still the missing data point, and the paper is short.
+- **Loss:** report it the same way, noting codebook usage statistics (collapse vs genuine).
 
-## What is and isn't measured
+## Caveats
 
-- **Bits are counted, not measured.** No packed storage and no kernels, so no speed claims.
-  - Discrete: m·log2(C) bits per token per head, plus one global table (about 1.5 MB total, counted once).
-  - Low-rank: r·4 bits per token per head, with the projections living in the weights.
-- **One model, one seed, small token budget.** The result is "which representation trains better at equal bits under a short, identical fine-tune." It isn't a claim about fully converged models.
-- **Keys stay fp16.** Combining with key quantization (e.g. KIVI keys) is a separate, later step.
-
-## Closest prior work
-
-| Work | How it relates |
-|---|---|
-| CQ (NeurIPS 2024), MILLION (DAC 2025), VecInfer (2025) | Shared-codebook vector quantization of K/V, applied post-training. These match our discrete arm's untrained starting point. |
-| CommVQ (ICML 2025) | Learns its codebook and encoder, but for a frozen model. |
-| NSNQuant (2025) | Calibration-free vector quantization with one reusable codebook. |
-| Palu (ICLR 2025) | Post-hoc low-rank KV, matching our low-rank arm's untrained starting point. MLA is low-rank KV trained in from the start. |
-| LLM-QAT (2023) | Distillation-based training with scalar KV quantization. |
-
-A quick search found no work comparing trained discrete values against trained low-rank values at equal bits. A proper literature review is still to do.
+- Quantization is simulated (quantize then decode in bf16/fp32). Bytes are counted, not measured. No kernels, so no speed claims.
+- VQ codebooks are a fixed global table, counted once rather than per token. At most 512 × 256 × 4 floats per layer, about 14 MB fp16 in total.
+- One model, one seed, a small token budget. The claim is about the quantizer under an identical short recipe.
 
 ## Files
 
-- `kvcluster/vtrain.py`: the value modules, LoRA, data, distillation loop and evals.
-- `scripts/build_vtrain_notebook.py` → `kv_value_training.ipynb`: the Colab notebook. Use an A100 if available; a T4 works but is slower.
+- `kvcluster/kvb.py`: bottleneck modules (FSQ, product VQ), calibration and init, install on Qwen3, training, evals.
+- `scripts/kvb_train.py`: one run (init → train → save → evals) → `results/kvb/<run>.json`, checkpoint in `$KV_POOL/kvb/<run>/`.
+- `scripts/kvb_ruler.py`: RULER for a checkpoint (or fp16) via lm-eval.
+- `scripts/kvb_smoke.py`: CPU test with a tiny random Qwen3.
+- `slurm/kvb_*.sh`: submit helpers for each stage.
