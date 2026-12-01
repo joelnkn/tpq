@@ -28,6 +28,7 @@ p.add_argument("--L", type=int, default=16)
 p.add_argument("--C", type=int, default=256)
 p.add_argument("--ds", type=int, default=2)
 p.add_argument("--beta", type=float, default=0.25)
+p.add_argument("--freeze-codebook", action="store_true", help="VQ: keep the k-means init codebook fixed during training")
 p.add_argument("--tokens", type=float, default=15e6)
 p.add_argument("--seq-len", type=int, default=1024)
 p.add_argument("--micro-bs", type=int, default=4)
@@ -111,6 +112,10 @@ calib = kvb.collect_inputs(model, chunks, max_tokens=a.calib_tokens)
 t0 = time.time()
 bns, errs = kvb.install(model, spec, calib, n_per_update=a.micro_bs * a.seq_len, beta=a.beta, seed=a.seed)
 del calib
+if a.freeze_codebook:
+    assert a.quant == "vq", "--freeze-codebook is VQ-only"
+    for bn in bns:
+        bn.quant.frozen = True
 meta["init_sec"] = time.time() - t0
 meta["init_kv_rel_err"] = errs
 meta["n_params"] = sum(p.numel() for bn in bns for p in bn.parameters())

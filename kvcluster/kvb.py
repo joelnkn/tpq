@@ -105,6 +105,7 @@ class ProductVQ(nn.Module):
         self.aux = None
         self.usage = None
         self.init_std = 1.0
+        self.frozen = False                    # True: keep the k-means init codebook (no EMA, no restarts)
 
     def _split(self, u):                       # (..., m*ds) -> (m, N, ds)
         return u.reshape(-1, self.m, self.ds).transpose(0, 1)
@@ -164,7 +165,8 @@ class ProductVQ(nn.Module):
             self.usage = used.mean().item()
         if self.training and torch.is_grad_enabled():
             self.aux = self.beta * F.mse_loss(x, q.detach())
-            self._ema_update(x.detach(), idx)
+            if not self.frozen:
+                self._ema_update(x.detach(), idx)
             out = x + (q - x).detach()
         else:
             self.aux = None

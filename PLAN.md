@@ -108,7 +108,7 @@ fp16: 0.9365 BPB, RULER 0.750. FSQ 16× RULER matches Transformer-FSQ (0.32), so
 
 ## Follow-up runs (before option B)
 
-Three questions the main grid can't answer. Each run is one training job (15M tokens, same recipe)
+Four questions the main grid can't answer. Each run is one training job (15M tokens, same recipe)
 plus one RULER job. Submit with `slurm/kvb_submit.sh followup`.
 
 **F1. Width control: is it the codebook, or just a wider latent?** At equal bits, VQ (8 bits per
@@ -152,8 +152,23 @@ Rule: the seed-1 VQ − FSQ gap must have the same sign with its paired CI exclu
 and RULER not lower. Report the seed-to-seed spread of each arm next to the gap (0.057 BPB,
 0.17 RULER). If the gap flips, the main result is downgraded to "not robust".
 
-**Cost.** 5 runs. Training is 15–55 min each, RULER 1.5–2.5 h each (as in the main grid), so
-~12–15 GPU-hours; with the 2-GPU per-user cap, ~7–8 h wall clock. Every job fits in 6 h.
+**F4. Learned or just joint? Frozen codebook.** F1 rules out width; it leaves two explanations
+for VQ's win: quantizing 4 dims jointly (cell shaping), or learning the codebook. Same VQ 16×
+run, but the codebook stays at its k-means init (no EMA updates, no dead-entry restarts);
+encoder, decoder and commitment loss train as usual (`--freeze-codebook`).
+
+| run | spec |
+|---|---|
+| `vq_r16_ds4_frozen_t1.5e+07_s0` | VQ, ds=4, codebook fixed at k-means init |
+
+Rule: compare against learned `vq_r16_ds4` and `fsq_r16` (paired CIs).
+- Frozen ≈ learned (BPB CI includes 0 or |Δ| < 0.01, RULER CI includes 0) → the benefit is joint
+  quantization; codebook learning is unnecessary. Next arm: a fixed lattice codebook (E8 / TurboQuant-style).
+- Learned clearly better → the claim is "learned codebooks".
+- Frozen ≤ FSQ → a data-fitted but static codebook is not enough; learning is the whole effect.
+
+**Cost.** 6 runs. Training is 15–55 min each, RULER 1.5–2.5 h each (as in the main grid), so
+~15–18 GPU-hours; with the 2-GPU per-user cap, ~9–10 h wall clock. Every job fits in 6 h.
 
 **Then option B** (only if F1 says the codebook matters): unfreeze LoRA adapters on the backbone
 and train with KL distillation from the fp16 model, 2×2 {FSQ, VQ} × {frozen, LoRA} at 16×. This

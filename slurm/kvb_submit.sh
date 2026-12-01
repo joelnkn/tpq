@@ -6,7 +6,7 @@
 #   slurm/kvb_submit.sh smoke             # 1 GPU: tiny FSQ + VQ runs + RULER x2 items (~15 min)
 #   slurm/kvb_submit.sh select            # 2 GPU jobs: VQ ds=2 vs ds=4 at 16x, 3M tokens
 #   slurm/kvb_submit.sh main <ds>         # 6 training jobs + fp16 eval, then RULER for each (afterok)
-#   slurm/kvb_submit.sh followup          # PLAN.md follow-ups: 5 training jobs, then RULER for each
+#   slurm/kvb_submit.sh followup          # PLAN.md follow-ups: 6 training jobs, then RULER for each
 #   slurm/kvb_submit.sh ruler <ckpt|fp16> # one RULER job
 #
 # Extra sbatch flags via SB, e.g.  SB="--gres=gpu:h200:1" slurm/kvb_submit.sh main 2
@@ -64,13 +64,14 @@ main)
         done
     done
     ;;
-followup)  # PLAN.md "Follow-up runs": F1 width control, F2 VQ 8x ds=2, F3 second seed at 16x
+followup)  # PLAN.md "Follow-up runs": F1 width control, F2 VQ 8x ds=2, F3 second seed at 16x, F4 frozen codebook
     runs=(
         "fsq_r16_L4_t1.5e+07_s0|--quant fsq --ratio 16 --L 4"
         "fsq_r32_L4_t1.5e+07_s0|--quant fsq --ratio 32 --L 4"
         "vq_r8_ds2_t1.5e+07_s0|--quant vq --ratio 8 --ds 2"
         "fsq_r16_t1.5e+07_s1|--quant fsq --ratio 16 --seed 1"
         "vq_r16_ds4_t1.5e+07_s1|--quant vq --ratio 16 --ds 4 --seed 1"
+        "vq_r16_ds4_frozen_t1.5e+07_s0|--quant vq --ratio 16 --ds 4 --freeze-codebook"
     )
     for r in "${runs[@]}"; do
         name=${r%%|*}; read -ra args <<< "${r#*|}"
