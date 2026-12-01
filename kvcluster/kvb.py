@@ -59,6 +59,12 @@ def make_spec(model, quant: str, ratio: float, L: int = 16, C: int = 256, ds: in
         m = bits / math.log2(C)
         assert m == int(m), f"{bits} bits not divisible by log2(C={C})"
         return dict(quant="vq", ratio=ratio, bits=int(bits), G=int(m) * ds, m=int(m), ds=ds, C=C)
+    if quant == "pq":  # post-hoc baseline: product VQ directly on the model's own [k; v], nothing trained
+        m = bits / math.log2(C)
+        dm = dims(model)
+        kv = 2 * dm["n_kv"] * dm["d"]
+        assert m == int(m) and kv % int(m) == 0, f"[k;v] width {kv} not divisible into {m} chunks"
+        return dict(quant="pq", ratio=ratio, bits=int(bits), G=kv, m=int(m), ds=kv // int(m), C=C)
     raise ValueError(quant)
 
 
@@ -238,12 +244,27 @@ def collect_inputs(model, chunks: torch.Tensor, max_tokens: int = 32768, batch: 
 
 @torch.no_grad()
 def init_bottleneck(bn: KVBottleneck, x: torch.Tensor, k_orig: nn.Linear, v_orig: nn.Linear,
-                    n_per_update: int, ridge: float = 1.0, seed: int = 0):
+                    n_per_update: int, ridge: float = 1.0, seed: int = 0, post_hoc: bool = False):
     """PCA encoder (per-direction scaled; random orthonormal mixing if wider than hidden),
     k-means codebooks (VQ), ridge-regression decoder onto the original [k; v]."""
     dev = bn.enc.weight.device
     x = x.to(dev).float()
     n, h = x.shape
+    if post_hoc:  # encoder = the model's own k_proj/v_proj, decoder = identity; only k-means is fit
+        W = torch.cat([k_orig.weight, v_orig.weight]).float()
+        b = torch.cat([k_orig.bias if k_orig.bias is not None else torch.zeros(k_orig.out_features, device=dev),
+                       v_orig.bias if v_orig.bias is not None else torch.zeros(v_orig.out_features, device=dev)]).float()
+        bn.enc.weight.copy_(W)
+        bn.enc.bias.copy_(b)
+        bn.dec.weight.copy_(torch.eye(W.shape[0], device=dev))
+        bn.dec.bias.zero_()
+        y = x @ W.T + b
+        bn.quant.init_from(y, n_per_update=n_per_update, seed=seed)
+        was = bn.quant.training
+        bn.quant.eval()
+        z = bn.quant(y)
+        bn.quant.train(was)
+        return ((z - y).pow(2).sum() / y.pow(2).sum()).item()
     G = bn.quant.G
     mu = x.mean(0)
     xc = x - mu
@@ -298,7 +319,8 @@ def install(model, spec: dict, calib: dict | None = None, n_per_update: int = 40
             raise RuntimeError("bottleneck already installed")
         bn = KVBottleneck(dm["hidden"], k_orig.out_features, v_orig.out_features, make_quant(spec, beta)).to(dev)
         if calib is not None:
-            errs.append(init_bottleneck(bn, calib[li], k_orig, v_orig, n_per_update, seed=seed + li))
+            errs.append(init_bottleneck(bn, calib[li], k_orig, v_orig, n_per_update, seed=seed + li,
+                                        post_hoc=spec["quant"] == "pq"))
         bn.train(model.training)
         attn.kv_bottleneck = bn
         attn.k_proj = _Proj(bn, k_orig, "k")

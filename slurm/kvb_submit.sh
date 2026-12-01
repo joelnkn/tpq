@@ -7,6 +7,7 @@
 #   slurm/kvb_submit.sh select            # 2 GPU jobs: VQ ds=2 vs ds=4 at 16x, 3M tokens
 #   slurm/kvb_submit.sh main <ds>         # 6 training jobs + fp16 eval, then RULER for each (afterok)
 #   slurm/kvb_submit.sh followup          # PLAN.md follow-ups: 6 training jobs, then RULER for each
+#   slurm/kvb_submit.sh posthoc           # F5 baseline: k-means PQ on the unmodified model's [k;v], 3 ratios
 #   slurm/kvb_submit.sh ruler <ckpt|fp16> # one RULER job
 #
 # Extra sbatch flags via SB, e.g.  SB="--gres=gpu:h200:1" slurm/kvb_submit.sh main 2
@@ -79,6 +80,15 @@ followup)  # PLAN.md "Follow-up runs": F1 width control, F2 VQ 8x ds=2, F3 secon
         dep=(); if [ "$id" != DRY ]; then dep=(--dependency=afterok:$id); fi
         rid=$(sub kvb-ruler-$name 6:00:00 "${dep[@]}" -- python scripts/kvb_ruler.py --ckpt "$POOL/$name/bottleneck.pt")
         echo "$name: train $id, ruler $rid"
+    done
+    ;;
+posthoc)  # PLAN.md F5: unmodified model, k-means product VQ fit to its own [k; v], no training
+    for r in 8 16 32; do
+        name="pq_r${r}_s0"
+        id=$(sub kvb-$name 2:00:00 -- python scripts/kvb_train.py --quant pq --ratio $r --name "$name")
+        dep=(); if [ "$id" != DRY ]; then dep=(--dependency=afterok:$id); fi
+        rid=$(sub kvb-ruler-$name 6:00:00 "${dep[@]}" -- python scripts/kvb_ruler.py --ckpt "$POOL/$name/bottleneck.pt")
+        echo "$name: fit $id, ruler $rid"
     done
     ;;
 ruler)
