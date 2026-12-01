@@ -60,6 +60,7 @@ A quick key to the names. Prior-work summaries are from memory; check the papers
    - **Low-rank:** a few PCA dims at 2–4 bits, initialized like Palu.
 
    See `PLAN.md`. Code: `vtrain.py`; notebook `kv_value_training.ipynb`.
+5. **Trained KV bottleneck: learned product VQ vs FSQ (current, Engaging, 2026-11-30 →).** This supersedes #4. Pretrained Qwen3-0.6B, frozen. K/V projections replaced by `encoder → quantizer → decoder`, with one code per token per layer, shared by K, V and all heads (as in Transformer-FSQ). Only the bottleneck is trained. FSQ vs learned product VQ at 8, 16 and 32×, plus follow-ups F1–F5 (width control, ds at 8×, second seed, frozen codebook, post-hoc PQ). Plan and rules: `PLAN.md`. Results: `results/kvb/SUMMARY.md`. Code: `kvb.py`.
 
 ## Systems caveats: the trained KV bottleneck (option A, `kvb.py`)
 
@@ -67,8 +68,9 @@ The bottleneck replaces `k_proj`/`v_proj` with `enc → quantizer → dec → [k
 
 - **Decode cost.** Caching the code means decoding every cached token at every step. `dec` costs about G × 2048 MACs (1–2M) per token per layer, against about 4k for the attention itself, a few hundred times more.
   - **V side** can avoid this by pooling before decoding: Σ aₜ D_v zₜ = D_v(Σ aₜ zₜ), as Transformer-FSQ does. With VQ, the pooling reduces to per-code histograms of the attention weights times a precomputed table. That is a VQ-specific saving.
-  - **K side** cannot be folded into the query, because `k_norm` is nonlinear and RoPE depends on position (the problem MLA solves with a separate RoPE path). Rebuilding K from VQ tables costs about m × 1024 adds per token, and the tables take about 134 MB per layer at r16. Options: decode K once and cache it (losing the K savings), add a separate RoPE key path, or quantize in head space after RoPE.
-- **Lookup-table scoring (ANN-style q·k from per-chunk dot-product tables) does not apply.** It needs the keys themselves to be product-quantized. Here the codes sit before `dec`, `k_norm` and RoPE. The post-hoc `pq` baseline quantizes pre-norm, pre-RoPE [k; v], so it has the same issue.
+  - **K side** cannot be folded into the query, because of RoPE. Without it, q · D_k z_t = (D_kᵀ q) · z_t, so the query is projected once per step. With it, the score is (R_s q) · (R_t D_k z_t) = (D_kᵀ R_tᵀ R_s q) · z_t, and the projected query is different for every cached token t, which is the decoder cost again. (This is the problem MLA solves with a separate RoPE path.) Rebuilding K from VQ tables costs about m × 1024 adds per token, and the tables take about 134 MB per layer at r16. Options: decode K once and cache it (losing the K savings), split K into a foldable content part plus a small RoPE part (MLA-style; this would also make lookup-table scoring possible), or quantize in head space after RoPE.
+  - `k_norm` (`w ⊙ k / rms(k)`) is *not* a blocker. `w` is diagonal and folds into the query. `1/rms(k_t)` is one scalar per token and head, which can be stored next to the codes (8 heads × fp16 = 128 bits per token per layer, about 6% of the r16 budget) or computed from the code.
+- **Lookup-table scoring (ANN-style q·k from per-chunk dot-product tables) does not apply as built.** It needs scores that are linear in the codes. Here the codes sit before `dec` and RoPE. It would apply to the content part of an MLA-style split. The post-hoc `pq` baseline quantizes pre-norm, pre-RoPE [k; v], so it has the same issue.
 - **VQ training is 2–4× slower than FSQ, almost all of it in the codeword assignment.** `_assign` costs only C·G MACs per token, under 2% of the layer's compute. But with an inner dimension of 2–4 it is memory-bound: it materializes an (m, N, C) fp32 distance tensor, 256 KB per token per layer at r16 (about 0.5 GB per 2048-token chunk).
 
   | | FSQ (tok/s) | VQ (tok/s) | VQ cost over FSQ |

@@ -108,6 +108,8 @@ fp16: 0.9365 BPB, RULER 0.750. FSQ 16× RULER matches Transformer-FSQ (0.32), so
 
 ## Follow-up runs (before option B)
 
+Current outcomes for F1–F5 are in `results/kvb/SUMMARY.md` (generated, kept up to date).
+
 Five questions the main grid can't answer. Each run is one training job (15M tokens, same recipe)
 plus one RULER job. Submit with `slurm/kvb_submit.sh followup`.
 
@@ -201,5 +203,6 @@ needs new code (LoRA + teacher logits in `kvb.train`), so it gets its own plan a
 - `kvcluster/kvb.py`: bottleneck modules (FSQ, product VQ), calibration and init, install on Qwen3, training, evals.
 - `scripts/kvb_train.py`: one run (init → train → save → evals) → `results/kvb/<run>.json`, checkpoint in `$KV_POOL/kvb/<run>/`.
 - `scripts/kvb_ruler.py`: RULER for a checkpoint (or fp16) via lm-eval.
+- `scripts/kvb_report.py`: every comparison above, with paired CIs and the outcome of each rule → `results/kvb/SUMMARY.md`. Rerun it after results land.
 - `scripts/kvb_smoke.py`: CPU test with a tiny random Qwen3.
 - `slurm/kvb_*.sh`: submit helpers for each stage.
