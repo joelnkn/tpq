@@ -38,6 +38,31 @@ Purpose: decide what new question `PLAN.md` should answer before spending GPU ti
 - **Not compared:** any low-rank or scalar-quant baseline at equal bits. Only applies to looped models.
 - **Takeaway for us:** codebook fine-tuning with KL is a big win over k-means codebooks (frozen model).
 
+### RVQ for KV cache — Kumar, Oct 2024 ([2410.15704](https://arxiv.org/abs/2410.15704), arXiv only, v1; code: iankur/vqllm). *Added 2026-12-01.*
+- **Method:** residual VQ on the actual k_proj and v_proj outputs, **before RoPE**, with one quantizer for keys and one for values in each attention block.
+  - Each vector is scaled by its own standard deviation, one scale per token, stored in fp16.
+  - Channels are split into groups of d̂ = 32, and every group goes through the same quantizer.
+  - Keys use non-contiguous groups (channels d/d̂ apart), which did better. Values use contiguous groups.
+  - Residual depth 8, with 2048 entries per codebook.
+  - "There are no other learnable parameters including the input and output projections." No encoder or decoder.
+- **Codebook training:** k-means init on the first batch, then EMA (decay 0.99). **No commitment loss (β = 0)**, since the LLM is pretrained. Calibrated on about 10M SlimPajama tokens (about 150 steps); the loss is flat after about 50 steps. Dead codes are not mentioned.
+- **Optional fine-tuning** of all attention-block weights together with the quantizers (lr 1e-5; loss and LoRA vs full not stated). Gains are mixed: on Llama-3-8B, MMLU 62.9 → 63.8 and TruthfulQA 41.6 → 43.5, but WinoGrande 76.9 → 75.7.
+- **Results:** "5.5× compression compared to half precision". How bits are counted isn't shown (our arithmetic gives about 5.8× per group), and codebook storage isn't discussed.
+  - Models: Llama-3-8B, Mistral-7B and Gemma-7B, on old Open LLM Leaderboard tasks.
+  - Llama-3-8B: MMLU 65.3 → 62.9, GSM8k 50.0 → 44.4. Their words: "GSM8k has a consistent 4-5% drop".
+  - Depth matters most; depth 6 already drops MMLU and GSM8k significantly.
+- **Not in the paper:**
+  - any quantization baseline (KIVI is only cited)
+  - perplexity or long-context evals
+  - **a frozen vs learned (EMA) codebook comparison**
+  - compression beyond about 5.5×
+- **Stated limitations:** the GSM8k drop, and "8 codebooks per residual quantizer may introduce computational efficiency challenges" (prefill, large-batch decoding).
+- **Takeaways for us:**
+  - This is the stronger version of our F5 post-hoc baseline: the model's own pre-RoPE K/V, codebooks, no bottleneck. Ours is product VQ with k-means only. Theirs adds a residual quantizer, EMA updates, per-vector scaling, channel grouping and optional fine-tuning.
+  - It operates at 5.5×, below our lowest ratio (8×). At 16× and 32×, its depth 8 × 11 bits per 32 dims would have to shrink to about 1–3 codebooks, which their Table 2 suggests degrades badly.
+  - It never tests whether EMA learning matters. Our F4 (frozen ≈ learned at 16×) is evidence it may not, at least inside a trained bottleneck.
+  - Residual VQ is a third kind of joint quantizer, alongside product VQ and a fixed lattice, and a candidate arm after F4. It costs 8 sequential codebook searches per group to encode.
+
 ### AATC, transform coding view — Laus et al., Aug 2026 ([2608.14191](https://arxiv.org/abs/2608.14191))
 - **Method:** whitening + SVD transform (≈ PCA, ≈ Palu/KVTC), then **reverse-waterfilling bit allocation** with an attention-aware distortion. Value weights come from the norms of W_O columns. Low-rank happens implicitly when channels get 0 bits. Nothing is trained.
 - **Results:** beats Palu, but only at unequal ratios (5.82× vs 5.39×). Llama-3.1-8B, Qwen2.5-7B.
@@ -58,6 +83,7 @@ Purpose: decide what new question `PLAN.md` should answer before spending GPU ti
 - MeltKV ([2611.18652](https://arxiv.org/abs/2611.18652)): calibration-only, value codebooks shared across heads, baselines KVQuant/CQ/MILLION
 - NOVA-KV ([2608.04074](https://arxiv.org/abs/2608.04074))
 - GSRQ ([2607.01065](https://arxiv.org/abs/2607.01065))
+- RVQ for KV (Kumar, [2410.15704](https://arxiv.org/abs/2410.15704)): residual VQ, EMA codebooks, optional attention fine-tune; see its own entry above
 - CALFA-KV ([2611.10511](https://arxiv.org/abs/2611.10511))
 
 ### Low-rank trained in (the MLA conversion line)
@@ -67,6 +93,18 @@ Purpose: decide what new question `PLAN.md` should answer before spending GPU ti
 
 ### Adjacent
 - **AVQ-Attention** ([2607.12789](https://arxiv.org/abs/2607.12789)): VQ attention that aggregates values and counts per codeword. That is the "histogram decode" compute trick, used for efficient attention rather than cache compression.
+- **Transformer-VQ** (Lingle, ICLR 2024, [2309.16354](https://arxiv.org/abs/2309.16354) v2). *Added 2026-12-01.* Trained from scratch for **linear-time attention**, not for cache compression of a pretrained model.
+  - **What's quantized:** only the keys, after projection and LayerNorm: K = τ^-0.5 LN(X W_K), then straight-through VQ. There is one codebook per layer (S = 512 in the main runs; 256–1024 ablated) and a single-head GAU with D_k = 128. Queries and values stay continuous.
+  - **Training:** the VQ-VAE recipe. EMA-smoothed k-means codebooks, straight-through gradients, and a commitment term on the keys. β = 1e-4 and EMA 0.99 come from the appendix†. Dead-code handling isn't described in the parts read.
+  - **Why it's linear:** with quantized keys, attention to past tokens depends only on per-codeword value sums and counts (Thm. 3.7). The cache is therefore a **fixed-size** summary of S sums and counts, not a per-token cache. Exact keys are kept only within a local block window. This is the "histogram decode" trick at its limit: the same idea as AVQ-Attention above, and the V-side trick in METHODS.md.
+  - **Position, the part relevant to our K-side problem:** no RoPE. Positional biases (from sinusoidal embeddings†) apply **only within the local window**. Beyond it, the bias is 0 (Thm. 3.6), so the compressed path is position-free. That's how it keeps quantized keys foldable. It can't be retrofitted onto a pretrained RoPE model like Qwen3 without retraining.
+  - **Results:**
+    - Enwik8: 0.99 BPB at 190M params.
+    - PG-19: perplexity 26.6 at 1.3B (Block-Recurrent 26.5).
+    - ImageNet64: 3.16 BPB at 1.2B.
+    - Speed: more than 3× faster than quadratic attention at 8k, more than 12× at 32k (TPU v3).
+    - No KV-memory claims.
+  - **Takeaway for us:** the same training machinery as our VQ arm, but the opposite trade-off. It gives up per-token, per-position key information for compute. It's the reference design for "VQ keys that make attention cheap", and a demonstration that it needs position-free keys at long range.
 - **FSQ vs VQ in general:**
   - The FSQ paper ([2309.15505](https://arxiv.org/abs/2309.15505)): FSQ ≈ VQ in vision, better codebook utilization at large sizes.
   - A 2026 perception study ([2609.29456](https://arxiv.org/abs/2609.29456)) finds learned VQ better per bit.
