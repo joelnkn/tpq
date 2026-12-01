@@ -42,6 +42,8 @@ class CompressedKV:
     k: torch.Tensor
     v: torch.Tensor
     bias: torch.Tensor
+    # optional: maps continuation (decode-time) values (N, S, D) to what the cache would store
+    encode_v: Callable[[torch.Tensor], torch.Tensor] | None = None
 
     @property
     def n_slots(self) -> int:
