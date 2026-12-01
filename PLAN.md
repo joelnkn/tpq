@@ -94,6 +94,71 @@ Then:
 - **Tie:** report as "learned codebooks don't beat FSQ in trained KV bottlenecks". That is still the missing data point, and the paper is short.
 - **Loss:** report it the same way, noting codebook usage statistics (collapse vs genuine).
 
+## Result of the main grid (2026-12-01)
+
+**Verdict: VQ wins** (16× and 32×). Paired 95% CIs, VQ − FSQ:
+
+| ratio | C4 BPB | RULER @8k (FSQ → VQ) |
+|---|---|---|
+| 8× | +0.013 [+0.011, +0.015] | 0.642 → 0.571, −0.071 [−0.103, −0.039] |
+| 16× | −0.057 [−0.062, −0.052] | 0.365 → 0.536, +0.170 [+0.141, +0.201] |
+| 32× | −0.145 [−0.151, −0.139] | 0.144 → 0.298, +0.154 [+0.125, +0.182] |
+
+fp16: 0.9365 BPB, RULER 0.750. FSQ 16× RULER matches Transformer-FSQ (0.32), so the baseline is faithful.
+
+## Follow-up runs (before option B)
+
+Three questions the main grid can't answer. Each run is one training job (15M tokens, same recipe)
+plus one RULER job. Submit with `slurm/kvb_submit.sh followup`.
+
+**F1. Width control: is it the codebook, or just a wider latent?** At equal bits, VQ (8 bits per
+4-dim chunk) has a latent twice as wide as FSQ with L=16 (4 bits per dim), and twice the
+encoder/decoder parameters. FSQ with L=4 (2 bits per dim) matches VQ's width and parameter count
+exactly, so the only remaining difference is joint (codebook) vs per-coordinate quantization.
+
+| run | spec | matches |
+|---|---|---|
+| `fsq_r16_L4_t1.5e+07_s0` | FSQ, L=4, G=1024 | `vq_r16_ds4` (G'=1024, 88M params) |
+| `fsq_r32_L4_t1.5e+07_s0` | FSQ, L=4, G=512 | `vq_r32_ds4` (G'=512, 44M params) |
+
+Rule: at each ratio, compare against both VQ and FSQ-L16 (paired CIs, C4 BPB and RULER).
+- VQ still beats FSQ-L4 (BPB CI excludes 0, RULER not lower) at both ratios → the advantage is the
+  learned codebook. This is the claim we want.
+- FSQ-L4 ≈ VQ → the advantage is "wider, coarser latent", not the codebook. Reframe the result
+  around width vs levels; it would also contradict Transformer-FSQ's Table 8 (L=16 > L=4 at 28×).
+- Mixed across ratios → report both, no clean claim.
+
+**F2. Why does FSQ win at 8×?** Hypothesis: VQ ds=4 at 8× has G'=2048, twice the hidden size
+(1024), so the encoder is overcomplete and wastes bits. ds=2 gives G'=1024.
+
+| run | spec |
+|---|---|
+| `vq_r8_ds2_t1.5e+07_s0` | VQ, ds=2, m=512, G'=1024 |
+
+Rule: if it beats FSQ 8× on C4 BPB (CI excludes 0) and RULER isn't lower, the crossover is a
+geometry artifact and VQ wins at all three ratios *when ds is chosen per ratio*. This is post hoc
+(ds was picked at 16× only), so it is reported as exploratory and the pre-registered 8× result
+stands as-is.
+
+**F3. Seed variance at 16×.** The CIs above resample eval items, not training runs. One extra seed
+per arm (seed 1 = different init and C4 train shard 1):
+
+| run | spec |
+|---|---|
+| `fsq_r16_t1.5e+07_s1` | FSQ, L=16, G=512 |
+| `vq_r16_ds4_t1.5e+07_s1` | VQ, ds=4 |
+
+Rule: the seed-1 VQ − FSQ gap must have the same sign with its paired CI excluding 0 on BPB,
+and RULER not lower. Report the seed-to-seed spread of each arm next to the gap (0.057 BPB,
+0.17 RULER). If the gap flips, the main result is downgraded to "not robust".
+
+**Cost.** 5 runs. Training is 15–55 min each, RULER 1.5–2.5 h each (as in the main grid), so
+~12–15 GPU-hours; with the 2-GPU per-user cap, ~7–8 h wall clock. Every job fits in 6 h.
+
+**Then option B** (only if F1 says the codebook matters): unfreeze LoRA adapters on the backbone
+and train with KL distillation from the fp16 model, 2×2 {FSQ, VQ} × {frozen, LoRA} at 16×. This
+needs new code (LoRA + teacher logits in `kvb.train`), so it gets its own plan after F1–F3.
+
 ## Caveats
 
 - Quantization is simulated (quantize then decode in bf16/fp32). Bytes are counted, not measured. No kernels, so no speed claims.
