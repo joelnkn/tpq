@@ -60,3 +60,23 @@ A quick key to the names. Prior-work summaries are from memory; check the papers
    - **Low-rank:** a few PCA dims at 2–4 bits, initialized like Palu.
 
    See `PLAN.md`. Code: `vtrain.py`; notebook `kv_value_training.ipynb`.
+
+## Systems caveats: the trained KV bottleneck (option A, `kvb.py`)
+
+The bottleneck replaces `k_proj`/`v_proj` with `enc → quantizer → dec → [k; v]`. Qwen3's per-head `k_norm` and RoPE run after `dec`, and attention is unchanged. The runs measure **LM quality at a given bit rate**. They are not a deployable compressed cache, so memory claims from them are about storage only. Checked 2026-12-01 against the code and the `tok_per_s` logs.
+
+- **Decode cost.** Caching the code means decoding every cached token at every step. `dec` costs about G × 2048 MACs (1–2M) per token per layer, against about 4k for the attention itself, a few hundred times more.
+  - **V side** can avoid this by pooling before decoding: Σ aₜ D_v zₜ = D_v(Σ aₜ zₜ), as Transformer-FSQ does. With VQ, the pooling reduces to per-code histograms of the attention weights times a precomputed table. That is a VQ-specific saving.
+  - **K side** cannot be folded into the query, because `k_norm` is nonlinear and RoPE depends on position (the problem MLA solves with a separate RoPE path). Rebuilding K from VQ tables costs about m × 1024 adds per token, and the tables take about 134 MB per layer at r16. Options: decode K once and cache it (losing the K savings), add a separate RoPE key path, or quantize in head space after RoPE.
+- **Lookup-table scoring (ANN-style q·k from per-chunk dot-product tables) does not apply.** It needs the keys themselves to be product-quantized. Here the codes sit before `dec`, `k_norm` and RoPE. The post-hoc `pq` baseline quantizes pre-norm, pre-RoPE [k; v], so it has the same issue.
+- **VQ training is 2–4× slower than FSQ, almost all of it in the codeword assignment.** `_assign` costs only C·G MACs per token, under 2% of the layer's compute. But with an inner dimension of 2–4 it is memory-bound: it materializes an (m, N, C) fp32 distance tensor, 256 KB per token per layer at r16 (about 0.5 GB per 2048-token chunk).
+
+  | | FSQ (tok/s) | VQ (tok/s) | VQ cost over FSQ |
+  |---|---|---|---|
+  | r32 (m=128) | 21.6k | 11.5k | ~40 µs/token |
+  | r16 (m=256) | 20.0k | 7.9k | ~77 µs/token |
+  | r8 (m=512) | 17.9k | 4.8k–5.2k | ~150 µs/token |
+
+  The overhead scales with m and barely with ds. A fused distance-and-argmin kernel would remove most of it. `self.usage = ....item()` also forces a GPU sync in every layer on every forward pass.
+- **Inference encode cost** is paid once per token, when it is appended to the cache. FSQ's encode is elementwise bound-and-round and costs almost nothing.
+- **FSQ has the same decode problem** (dense `dec`, then `k_norm` and RoPE), so these caveats limit what either arm can claim about deployment. They do not change the VQ-vs-FSQ quality comparison. In VQ's favor: the V-side table trick. Against it: slower training.
