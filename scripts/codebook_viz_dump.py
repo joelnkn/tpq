@@ -87,7 +87,7 @@ def main():
                 print(f"{run} layer {li} {which}: latent {tuple(d['latent'].shape)}", flush=True)
         out["runs"][run] = r
 
-    # check: the fixed-codebook run's codebook is its k-means init. Codeword order is arbitrary, so compare by
+    # check: the run trained with its codebook kept at the k-means init stores that init. Codeword order is arbitrary, so compare by
     # how well each codebook quantizes our recomputed untrained latents; equal errors = equivalent codebooks.
     fr = out["runs"]["vq_r16_ds4_frozen_t1.5e+07_s0"]
     for li in LAYERS:
