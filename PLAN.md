@@ -217,6 +217,99 @@ Ranking of effects: end-to-end training of the bottleneck ≫ joint (codebook) v
 quantization > learning the codebook (≈ 0). Next per F4's rule: a fixed structured codebook
 (E8 lattice / TurboQuant-style) in the trained bottleneck.
 
+## Planned, on hold (not approved to run)
+
+**F6. Does joint quantization keep helping with bigger chunks?** F4 says the gain is from
+quantizing dims jointly, but we only tried ds ∈ {2, 4}, because C=256 (one byte per chunk) ties ds
+to the latent width: G' = bytes × ds. ds > 4 at C=256 makes the latent wider than hidden
+(1 bit/dim at ds=8), which F2 showed hurts. So hold the width (G' ≈ hidden = 1024) and bits/dim
+(2) fixed and grow ds by growing C = 2^(2·ds). The catch: exact budgets are powers of two
+(2048 bits at 16×), so b = log2 C must be a power of two too (C ∈ {16, 256, 65536}). Chosen
+workaround (2026-12-01): **allow a small budget shortfall** and record the true bytes, e.g.
+ds=6, C=4096 (12 bits/chunk): 170 chunks = 2040 bits, G'=1020, 0.4% under budget, which handicaps
+VQ, so the comparison stays conservative. Per-chunk codebooks: ~0.4 GB fp32 over 28 layers;
+nearest-entry search 16× the ds=4 cost.
+
+| run | spec |
+|---|---|
+| `vq_r16_ds6_C4096_t1.5e+07_s0` | 16×, ds=6, C=4096, m=170 (2040 / 2048 bits) |
+
+Compare against VQ ds=2 (C=16 at 16×, if run) and ds=4 (paired CIs). ds=8 / C=65536 only if the
+trend continues (needs a shared codebook or residual VQ for memory). Code change: `make_spec`
+(`kvcluster/kvb.py`) must accept a non-dividing budget (floor m) and report the bytes used.
+
+## F7: published training-free baseline (TaSQ)
+
+F5 compares against our own minimal post-hoc product VQ. F7 compares against the strongest
+published training-free KV VQ we found for this regime: **TaSQ** (Cheong, Son, Yoo, Oct 2026,
+[2610.03027](https://arxiv.org/abs/2610.03027)).
+- It is built for about 1 bit per element and quantizes pre-RoPE keys after `k_norm`. That is the
+  same point F5 quantizes (F5 is before `k_norm`).
+- It was evaluated on Qwen3-4B, which also has qk-norm, so the method already handles our architecture.
+- It reports RULER NIAH and perplexity, the closest metrics to ours.
+- LoopVQ and CALFA-KV both compare against it. LITREVIEW.md says why it was chosen over VecInfer,
+  KIVI and CALFA-KV.
+
+**Port.** `kvcluster/tasq.py` ports the released code (github.com/mscheong01/tasq @ 28532bc,
+Apache-2.0) with the flags its build script ships:
+- query-guided channel weights from the causal diag(M);
+- one fp16 RMS scale per token, shared across all KV heads;
+- covariance-aware channel grouping by min-weight matching, with RoPE pairs kept together;
+- per (layer, KV head, group) codebooks fit by Fisher-weighted k-means (k-means++ init, 100 iterations);
+- values as plain contiguous VQ.
+
+`scripts/tasq_smoke.py` checks that the closed-form diag(M) equals brute force, that the codec is
+near-lossless when there are more entries than calibration points, and that cached decoding equals
+the full forward pass.
+
+Deviations, fixed in advance:
+1. **No full-precision recent window or prefix.** Every token is quantized, so bytes are equal to
+   our runs. TaSQ's own perplexity runs also used none.
+2. **Calibration on C4 train shard 0,** the domain our bottlenecks train and calibrate on, instead
+   of GPQA + code. The amount is TaSQ's: 64 windows × 2048 tokens.
+3. **k-means distances in fp32** instead of their fp16 CUDA kernel.
+
+| run | g × bits | K / V bits per element | ratio | role |
+|---|---|---|---|---|
+| `tasq_g8b8_s0` | 8 dims, 256 entries | 1.016 / 1.000 | 15.9× | **main**: vs our 16× (TaSQ gets 0.8% more bits) |
+| `tasq_g8b10_s0` | 8 dims, 1024 entries | 1.266 / 1.250 | 12.7× | TaSQ's published configuration (26% more bits than our 16×) |
+| `tasq_g4b8_s0` | 4 dims, 256 entries | 2.016 / 2.000 | 7.97× | exploratory: vs our 8× (not a published TaSQ setting) |
+| `tasq_g16b8_s0` | 16 dims, 256 entries | 0.516 / 0.500 | 31.5× | exploratory: vs our 32× (not a published TaSQ setting) |
+
+Codebooks are stored once (fp16) and not counted per token, as for our VQ. Their size goes in the
+results (TaSQ for 0.6B, K + V: about 29 MB at g8b8 and 117 MB at g8b10; ours: at most about 14 MB).
+
+**Validity gate, checked before any comparison is reported.** `tasq_g8b8` must beat our F5
+`pq_r16` on C4 BPB (CI below 0). Both are training-free at about the same bits, and TaSQ is the
+stronger method. If it doesn't, suspect the port and debug it before reporting anything from F7.
+
+**Rule.** At 16×, compare `vq_r16_ds4_s0` and `fsq_r16_s0` (each separately) with `tasq_g8b8`. A
+trained arm wins if its BPB CI is below 0 and its RULER is not lower.
+- Trained VQ wins → the claim holds against the best published training-free method at equal bytes.
+- TaSQ ≥ trained VQ → training's value over the best training-free method is not shown at 16×.
+  Weaken the headline to "beats our own post-hoc baseline" (F5).
+- **Stretch:** if trained VQ at 16× also beats `tasq_g8b10` by the same rule, report "beats TaSQ's
+  published configuration with 21% fewer bits".
+- **8× and 32×:** report the CIs as exploratory. They describe TaSQ's method extended to rates its
+  paper didn't test, not TaSQ itself.
+
+**Cost.** 4 calibrate+eval jobs (calibration is a few minutes of forward/backward plus k-means and
+CPU matching; well under 3 h each) and 4 RULER jobs (1.5–2.5 h each). About 10–14 GPU-hours.
+Submit with `slurm/kvb_submit.sh tasq`.
+
+**Considered and not run:**
+- **KIVI-2bit.** It can't reach 8× at equal bytes: 2 bits plus fp16 scale and zero-point per
+  128-token group is 2.25 bits, about 7.1×. Its fp16 residual window and per-channel quantization
+  over token groups also need a position-dependent cache, so our one-pass K/V hook can't simulate
+  it faithfully. Transformer-FSQ already reports KIVI on this model and benchmark.
+- **CALFA-KV** (Nov 2026, [2611.10511](https://arxiv.org/abs/2611.10511)). It builds on TaSQ and
+  scores higher in its own tables, but:
+  - its fp16 "anchor" tokens (up to 56 per layer and head) sit outside its nominal bit rate;
+  - its joint Gauss-Newton calibration is closer to training than to calibration;
+  - it reports task accuracy only, on 4B–30B instruct models.
+
+  Worth adding later as "current best" with anchors either off or counted; see LITREVIEW.md.
+
 ## Caveats
 
 - Quantization is simulated (quantize then decode in bf16/fp32). Bytes are counted, not measured. No kernels, so no speed claims.
@@ -230,6 +323,7 @@ quantization > learning the codebook (≈ 0). Next per F4's rule: a fixed struct
 - `kvcluster/kvb.py`: bottleneck modules (FSQ, product VQ), calibration and init, install on Qwen3, training, evals.
 - `scripts/kvb_train.py`: one run (init → train → save → evals) → `results/kvb/<run>.json`, checkpoint in `$KV_POOL/kvb/<run>/`.
 - `scripts/kvb_ruler.py`: RULER for a checkpoint (or fp16) via lm-eval.
+- `kvcluster/tasq.py`, `scripts/tasq_bench.py`, `scripts/tasq_smoke.py`: the F7 TaSQ port, its runner, and its CPU test.
 - `scripts/kvb_report.py`: every comparison above, with paired CIs and the outcome of each rule → `results/kvb/SUMMARY.md`. Rerun it after results land.
 - `scripts/kvb_smoke.py`: CPU test with a tiny random Qwen3.
 - `slurm/kvb_*.sh`: submit helpers for each stage.

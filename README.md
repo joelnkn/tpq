@@ -6,7 +6,7 @@ Compressed KV caches in Hugging Face causal LMs.
 
 | To find | Read |
 |---|---|
-| The question, setup, pre-registered rules and follow-ups F1–F5 | `PLAN.md` |
+| The question, setup, pre-registered rules and follow-ups F1–F7 | `PLAN.md` |
 | Current results, with paired CIs and the outcome of each rule | `results/kvb/SUMMARY.md`. Regenerate it with `.venv/bin/python scripts/kvb_report.py`. |
 | What the result files and their fields mean | `results/kvb/README.md` |
 | Prior work and how our methods relate to it, plus systems caveats | `METHODS.md`, `LITREVIEW.md` |
@@ -22,8 +22,8 @@ They use the rest of the library, the notebooks and the other files in `results/
 
 | Path | What it is |
 |---|---|
-| `kvcluster/` | The library. It has these parts: <ul><li>`attention.py`: a drop-in HF attention function that simulates a compressed cache in one forward pass.</li><li>`compress.py`: the compression methods. These are eviction, merging, k-means, value clustering, quantization and the `compose` pipeline.</li><li>`quantize.py`: scalar and product quantization.</li><li>`costs.py`: a memory and MAC cost model.</li><li>`eval.py`: perplexity on wikitext or PG-19, plus passkey retrieval.</li><li>`probe.py`: per-head structure probes.</li><li>`runner.py`: a resumable JSONL sweep runner.</li><li>`report.py`: tables and plots.</li><li>`vtrain.py`: trained discrete vs low-rank value caches (earlier phase).</li><li>`kvb.py`: **current project**: the trained KV bottleneck (FSQ, product VQ, post-hoc PQ), its training and evals.</li></ul> |
-| `scripts/` | `kvb_train.py`, `kvb_ruler.py`, `kvb_report.py` and `kvb_smoke.py` belong to the current project. `build_*notebook.py` generates the Colab notebooks with the package embedded. `sweep.py` runs a `configs/*.json` file. |
+| `kvcluster/` | The library. It has these parts: <ul><li>`attention.py`: a drop-in HF attention function that simulates a compressed cache in one forward pass.</li><li>`compress.py`: the compression methods. These are eviction, merging, k-means, value clustering, quantization and the `compose` pipeline.</li><li>`quantize.py`: scalar and product quantization.</li><li>`costs.py`: a memory and MAC cost model.</li><li>`eval.py`: perplexity on wikitext or PG-19, plus passkey retrieval.</li><li>`probe.py`: per-head structure probes.</li><li>`runner.py`: a resumable JSONL sweep runner.</li><li>`report.py`: tables and plots.</li><li>`vtrain.py`: trained discrete vs low-rank value caches (earlier phase).</li><li>`kvb.py`: **current project**: the trained KV bottleneck (FSQ, product VQ, post-hoc PQ), its training and evals.</li><li>`tasq.py`: port of TaSQ, the published training-free baseline (F7).</li></ul> |
+| `scripts/` | `kvb_train.py`, `kvb_ruler.py`, `kvb_report.py`, `kvb_smoke.py`, `tasq_bench.py` and `tasq_smoke.py` belong to the current project. `build_*notebook.py` generates the Colab notebooks with the package embedded. `sweep.py` runs a `configs/*.json` file. |
 | `configs/` | Sweep configs for `scripts/sweep.py`. |
 | `*.ipynb` | Generated Colab notebooks. Their saved outputs are the experiment record. |
 | `PLAN.md` | Current research plan: idea, baseline, decision rule, follow-ups. |

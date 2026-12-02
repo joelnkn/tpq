@@ -23,8 +23,8 @@ They capture eval noise, not training-run noise (see F3).
 | `vq_r32_ds4_t1.5e+07_s0` | VQ ds=4, 32×, seed 0 | 1.0182 | 23.11 | 45.23 | 0.298 | 0.90 | 11,531 |
 | `vq_r8_ds2_t1.5e+07_s0` | VQ ds=2, 8×, seed 0 | 0.9305 | 15.20 | 24.92 | 0.697 | 0.86 | 5,187 |
 | `vq_r8_ds4_t1.5e+07_s0` | VQ ds=4, 8×, seed 0 | 0.9540 | 16.72 | 26.57 | 0.571 | 0.89 | 4,820 |
-| `pq_r16_s0` | post-hoc PQ (no training), 16×, seed 0 | 1.3816 | 82.50 | 104.87 | pending | 0.79 | — |
-| `pq_r32_s0` | post-hoc PQ (no training), 32×, seed 0 | 1.9291 | 591.40 | 493.82 | pending | 0.57 | — |
+| `pq_r16_s0` | post-hoc PQ (no training), 16×, seed 0 | 1.3816 | 82.50 | 104.87 | 0.006 | 0.79 | — |
+| `pq_r32_s0` | post-hoc PQ (no training), 32×, seed 0 | 1.9291 | 591.40 | 493.82 | 0.003 | 0.57 | — |
 | `pq_r8_s0` | post-hoc PQ (no training), 8×, seed 0 | 1.0102 | 19.25 | 28.40 | 0.368 | 0.86 | — |
 
 Code usage: fraction of codebook entries (VQ) or levels (FSQ) used on the eval set. Train tok/s is from the last logged step; VQ is slower because of codeword assignment (METHODS.md).
@@ -97,9 +97,25 @@ No rule: this shows how much training the bottleneck buys over quantizing the or
 |---|---|---|
 | 8×: post-hoc PQ − trained FSQ | +0.069 [+0.066, +0.073] | -0.274 [-0.308, -0.239] |
 | 8×: post-hoc PQ − trained VQ | +0.056 [+0.054, +0.059] | -0.203 [-0.239, -0.166] |
-| 16×: post-hoc PQ − trained FSQ | +0.373 [+0.363, +0.383] | pending |
-| 16×: post-hoc PQ − trained VQ | +0.430 [+0.417, +0.444] | pending |
-| 32×: post-hoc PQ − trained FSQ | +0.771 [+0.750, +0.795] | pending |
-| 32×: post-hoc PQ − trained VQ | +0.916 [+0.891, +0.943] | pending |
+| 16×: post-hoc PQ − trained FSQ | +0.373 [+0.363, +0.383] | -0.360 [-0.393, -0.327] |
+| 16×: post-hoc PQ − trained VQ | +0.430 [+0.417, +0.444] | -0.530 [-0.564, -0.496] |
+| 32×: post-hoc PQ − trained FSQ | +0.771 [+0.750, +0.795] | -0.141 [-0.166, -0.116] |
+| 32×: post-hoc PQ − trained VQ | +0.916 [+0.891, +0.943] | -0.295 [-0.326, -0.264] |
 
-**Pending:** waiting on `ruler_pq_r16_s0.json`, `ruler_pq_r32_s0.json`.
+## F7: TaSQ, the published training-free baseline
+
+Validity gate: TaSQ g8b8 must beat our post-hoc PQ at 16× on BPB, or the port is suspect. Rule at 16×: a trained arm wins if its BPB CI is below 0 and RULER is not lower vs TaSQ g8b8 (15.9×, 0.8% more bits). Stretch: vs TaSQ's published g8b10 (12.7×, 26% more bits). 8× and 32× are exploratory (rates TaSQ's paper didn't test).
+
+| comparison (A − B) | C4 BPB (lower better) | RULER@8k (higher better) |
+|---|---|---|
+| gate: TaSQ g8b8 − post-hoc PQ 16× | pending | pending |
+| 16×: trained VQ − TaSQ g8b8 | pending | pending |
+| 16×: trained FSQ − TaSQ g8b8 | pending | pending |
+| 16× trained VQ − TaSQ g8b10 (published config) | pending | pending |
+| 8×: trained VQ ds=2 − TaSQ g4b8 (exploratory) | pending | pending |
+| 8×: trained FSQ − TaSQ g4b8 (exploratory) | pending | pending |
+| 32×: trained VQ − TaSQ g16b8 (exploratory) | pending | pending |
+| 32×: trained FSQ − TaSQ g16b8 (exploratory) | pending | pending |
+
+
+**Pending:** waiting on `ruler_tasq_g16b8_s0.json`, `ruler_tasq_g4b8_s0.json`, `ruler_tasq_g8b10_s0.json`, `ruler_tasq_g8b8_s0.json`, `tasq_g16b8_s0.json`, `tasq_g4b8_s0.json`, `tasq_g8b10_s0.json`, `tasq_g8b8_s0.json`.

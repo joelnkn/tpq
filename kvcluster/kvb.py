@@ -406,6 +406,19 @@ def pg19_windows(tok, seq_len: int = 8192, n: int = 16, per_book: int = 2):
     return torch.stack(out[:n])
 
 
+def make_evalsets(tok, names, n_c4: int = 128, n_wiki: int = 64, n_pg19: int = 16, pg19_len: int = 8192) -> dict:
+    """The held-out eval sets every run uses (same windows for every run): name -> (windows, bytes or None)."""
+    evalsets = {}
+    if "c4" in names:
+        w = pack(tok, c4_texts("validation", 0), n_c4 * 1024 + 1024, 1024)[:n_c4]
+        evalsets["c4"] = (w, window_bytes(tok, w))
+    if "wikitext" in names:
+        evalsets["wikitext"] = (wikitext_windows(tok, 1024, n_wiki), None)
+    if "pg19" in names:
+        evalsets["pg19"] = (pg19_windows(tok, pg19_len, n_pg19), None)
+    return evalsets
+
+
 # --------------------------------------------------------------------------- train
 
 def train(model, chunks: torch.Tensor, bns, micro_bs: int = 4, accum: int = 4, lr: float = 1e-5,
