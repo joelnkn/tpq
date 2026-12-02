@@ -310,13 +310,89 @@ Submit with `slurm/kvb_submit.sh tasq`.
 
   Worth adding later as "current best" with anchors either off or counted; see LITREVIEW.md.
 
+## F8: where does the K/V error go, and does training move it?
+
+TaSQ's premise is that quantization error matters more in some places than in others. It weights
+key channels by how much queries use them (diag M), and it gives each token its own scale. Our
+bottleneck is trained on the LM loss and was never told where error is cheap. F8 measures where each
+method actually puts its error. It is descriptive: no runs, just one analysis job over existing
+checkpoints.
+
+**What is compared.** Every method is compared with the original model's keys (after `k_norm`,
+before RoPE) and values (`v_proj` output), the one space all methods share. All at 16×:
+- FSQ and VQ ds=4, both at their closed-form init and trained;
+- frozen-codebook VQ;
+- post-hoc PQ;
+- TaSQ g8b8.
+
+Held-out C4 validation, 16 windows of 1024 tokens. Two modes: **local** (each layer gets the
+original model's input) and **end to end** (errors compound; plus per-token KL against the
+original model).
+
+**Measured.** For K and V: raw error per layer, per KV head × channel, and per token. Plus
+importance-weighted versions:
+- K, weighted by query use: diag(M) per channel, and the actual attention-logit error q·RoPE(Δk);
+- V, weighted by attention: the error in the attention output, and error against the attention
+  mass each token receives.
+
+Summaries:
+- **Alignment:** importance-weighted error relative to raw error. Below 1 means error sits where
+  it matters less.
+- **Concentration:** the share of error in the top 10% of channels and the top 1% of tokens.
+- **Spread across layers.**
+
+**Expectations, written down before looking:**
+1. Training lowers alignment for K: error moves into channels the queries use less. Trained <
+   its init, and closer to (or below) TaSQ, which does this by design.
+2. Training lowers V error on tokens that receive a lot of attention (attention sinks), relative
+   to init.
+3. Frozen and learned VQ look the same (F4 found ≈ equal BPB). If they differ, codebook learning
+   changes where error goes even though it doesn't change the total.
+4. Raw error is not more even after training; importance-weighted error may be.
+
+**Cost and files.** One GPU job, ~1 h (`scripts/kv_error_dump.py` → `$KV_POOL/kverr/kv_error.pt`).
+Figures and a summary come from `scripts/kv_error_figures.py` (CPU) →
+`results/kvb/figures/kverr_*.png` and `results/kvb/kv_error_summary.json`.
+
+### F8 results (2026-12-02)
+
+Local mode, 16 held-out C4 windows; `results/kvb/kv_error_summary.json`, `results/kvb/figures/kverr_*.png`.
+
+| | rel. K err | rel. V err | rel. attn-out err | K channel align | K logit align | e2e KL |
+|---|---|---|---|---|---|---|
+| FSQ init | 0.011 | 0.157 | 0.458 | 0.34 | 12.41 | 1.553 |
+| FSQ trained | 0.013 | 0.201 | 0.603 | 0.39 | 2.46 | 0.271 |
+| VQ init | 0.008 | 0.112 | 0.084 | 0.53 | 1.36 | 0.212 |
+| VQ trained | 0.008 | 0.115 | 0.127 | 0.53 | 0.41 | 0.115 |
+| VQ frozen | 0.008 | 0.120 | 0.120 | 0.53 | 0.44 | 0.122 |
+| post-hoc PQ | 0.028 | 0.306 | 0.543 | 0.47 | 4.65 | 1.419 |
+| TaSQ g8b8 | 0.018 | 0.331 | 0.191 | 0.21 | 0.99 | 0.591 |
+
+K logit align = attention-weighted logit MSE ÷ logit MSE averaged over all causal pairs (above 1 = the
+error lands on the keys that get attended).
+
+Against the expectations:
+1. **Not met.** Training does not move K error into channels the queries use less (FSQ 0.34 → 0.39,
+   VQ 0.53 → 0.53). TaSQ is lowest (0.21), as designed.
+2. **Not measurable as built.** V error per token falls steeply with the attention the token receives,
+   identically for every method, including untrained ones. So the curve reflects the data, not
+   the methods (for one, later tokens receive less attention because fewer queries can see them). It needs per-token ‖v‖²
+   to normalize; not stored.
+3. **Met.** Frozen and learned VQ are the same on every measure.
+4. **Met, more strongly than expected.** Training makes raw error *worse*: FSQ V 0.157 → 0.201,
+   attention output 0.46 → 0.60; VQ attention output 0.084 → 0.127. Meanwhile KL drops 6× (FSQ) and
+   2× (VQ). What changes is where the logit error lands. At init, error concentrates on the keys
+   that get attended (FSQ 12.4×, VQ 1.4×). After training it is moved off them (FSQ 2.5, VQ 0.41).
+   Training trades reconstruction for getting the attended logits right, which no
+   reconstruction-based method (post-hoc PQ 4.65, TaSQ 0.99) does.
+
 ## Caveats
 
 - Quantization is simulated (quantize then decode in bf16/fp32). Bytes are counted, not measured. No kernels, so no speed claims.
 - VQ codebooks are a fixed global table, counted once rather than per token. At most 512 × 256 × 4 floats per layer, about 14 MB fp16 in total.
 - One model, two seeds at 16× (one elsewhere), a small token budget. The claim is about the quantizer under an identical short recipe.
 - C4 BPB is in-domain for the trained arms (trained on C4 train, ~88M bottleneck params), so a trained arm can dip below fp16 on C4 (VQ ds=2 at 8×: 0.931). wikitext and PG-19 are the out-of-domain checks.
-- lm-eval's RULER allows up to 2,048 generated tokens per answer, more than official RULER; identical for every arm.
+- lm-eval's RULER caps answers at 30–128 new tokens per task (niah 128, cwe 120, fwe 50, qa 32, vt 30) with greedy decoding and no stop sequence, so every answer runs to its cap; scoring is case-insensitive substring match anywhere in the output, so text after the answer is not penalized. Identical for every arm.
 
 ## Files
 
@@ -324,6 +400,7 @@ Submit with `slurm/kvb_submit.sh tasq`.
 - `scripts/kvb_train.py`: one run (init → train → save → evals) → `results/kvb/<run>.json`, checkpoint in `$KV_POOL/kvb/<run>/`.
 - `scripts/kvb_ruler.py`: RULER for a checkpoint (or fp16) via lm-eval.
 - `kvcluster/tasq.py`, `scripts/tasq_bench.py`, `scripts/tasq_smoke.py`: the F7 TaSQ port, its runner, and its CPU test.
+- `scripts/kv_error_dump.py`, `scripts/kv_error_figures.py`: F8 error analysis (GPU dump, CPU figures).
 - `scripts/kvb_report.py`: every comparison above, with paired CIs and the outcome of each rule → `results/kvb/SUMMARY.md`. Rerun it after results land.
 - `scripts/kvb_smoke.py`: CPU test with a tiny random Qwen3.
 - `slurm/kvb_*.sh`: submit helpers for each stage.
