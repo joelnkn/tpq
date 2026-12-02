@@ -192,11 +192,38 @@ same kind of codebook.
 and train with KL distillation from the fp16 model, 2×2 {FSQ, VQ} × {frozen, LoRA} at 16×. This
 needs new code (LoRA + teacher logits in `kvb.train`), so it gets its own plan after F1–F3.
 
+## Follow-up results (2026-12-01)
+
+C4 BPB (wikitext ppl) / RULER @8k. fp16: 0.937 (14.6) / 0.750.
+
+| arm | 8× | 16× | 32× |
+|---|---|---|---|
+| post-hoc PQ on original [k;v] (F5) | 1.010 (19.2) / 0.368 | 1.382 (82.5) / 0.006 | 1.929 (591) / 0.003 |
+| trained FSQ, L=16 | 0.941 (15.8) / 0.642 | 1.011 (22.6) / 0.365 | 1.162 (46.7) / 0.144 |
+| trained FSQ, L=4, width = VQ's (F1) | | 1.060 (26.9) / 0.231 | 1.167 (46.1) / 0.104 |
+| trained VQ, ds=4 | 0.954 (16.7) / 0.571 | 0.955 (16.8) / 0.536 | 1.018 (23.1) / 0.298 |
+| trained VQ, ds=2 (F2, post hoc) | 0.931 (15.2) / 0.697 | | |
+| trained VQ, frozen k-means codebook (F4) | | 0.958 (16.8) / 0.540 | |
+| seed 1: FSQ / VQ (F3) | | 1.014 / 0.377; 0.955 / 0.556 | |
+
+Verdicts against the rules above (paired 95% CIs, 650 RULER items):
+- **F1 (width): codebook, not width.** VQ − width-matched FSQ: BPB −0.106 / −0.151, RULER +0.305 / +0.194 at 16× / 32×. Widening FSQ hurts it.
+- **F2 (8×): geometry artifact.** VQ ds=2 − FSQ: BPB −0.011 [−0.012, −0.010], RULER +0.056 [+0.030, +0.082]. Exploratory; the pre-registered 8× result stands.
+- **F3 (seed): robust.** Seed-1 VQ − FSQ: BPB −0.060 [−0.066, −0.055], RULER +0.179 [+0.147, +0.210]; seed-to-seed spread ≤ 0.02 RULER, ≤ 0.004 BPB.
+- **F4 (frozen): joint quantization, not learning.** Frozen − learned: BPB +0.003 [+0.002, +0.004] (< 0.01), RULER +0.004 [−0.024, +0.033] and −0.016 [−0.044, +0.013] vs the two learned seeds.
+- **F5 (post-hoc): training is the largest effect.** Trained VQ − post-hoc PQ, RULER: +0.33 / +0.53 / +0.30 at 8× / 16× / 32×. Post-hoc retrieval collapses from 16× on, despite 4–20% [k;v] reconstruction error.
+
+Ranking of effects: end-to-end training of the bottleneck ≫ joint (codebook) vs per-coordinate
+quantization > learning the codebook (≈ 0). Next per F4's rule: a fixed structured codebook
+(E8 lattice / TurboQuant-style) in the trained bottleneck.
+
 ## Caveats
 
 - Quantization is simulated (quantize then decode in bf16/fp32). Bytes are counted, not measured. No kernels, so no speed claims.
 - VQ codebooks are a fixed global table, counted once rather than per token. At most 512 × 256 × 4 floats per layer, about 14 MB fp16 in total.
-- One model, one seed, a small token budget. The claim is about the quantizer under an identical short recipe.
+- One model, two seeds at 16× (one elsewhere), a small token budget. The claim is about the quantizer under an identical short recipe.
+- C4 BPB is in-domain for the trained arms (trained on C4 train, ~88M bottleneck params), so a trained arm can dip below fp16 on C4 (VQ ds=2 at 8×: 0.931). wikitext and PG-19 are the out-of-domain checks.
+- lm-eval's RULER allows up to 2,048 generated tokens per answer, more than official RULER; identical for every arm.
 
 ## Files
 
