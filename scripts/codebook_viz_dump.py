@@ -58,7 +58,8 @@ def main():
     for li in LAYERS:
         a = attns[li]
         x = xs[li].to(dev)
-        y = torch.cat([a.k_proj(x.to(a.k_proj.weight.dtype)), a.v_proj(x.to(a.v_proj.weight.dtype))], 1)
+        with torch.no_grad():
+            y = torch.cat([a.k_proj(x.to(a.k_proj.weight.dtype)), a.v_proj(x.to(a.v_proj.weight.dtype))], 1)
         out["raw"][li] = y.half().cpu()
 
     ck = torch.load(os.path.join(POOL, POSTHOC, "bottleneck.pt"), map_location="cpu", weights_only=False)
@@ -86,12 +87,16 @@ def main():
                 print(f"{run} layer {li} {which}: latent {tuple(d['latent'].shape)}", flush=True)
         out["runs"][run] = r
 
-    # check: the fixed-codebook run's codebook is its k-means init, so it should be close to our recomputed one
+    # check: the fixed-codebook run's codebook is its k-means init. Codeword order is arbitrary, so compare by
+    # how well each codebook quantizes our recomputed untrained latents; equal errors = equivalent codebooks.
     fr = out["runs"]["vq_r16_ds4_frozen_t1.5e+07_s0"]
     for li in LAYERS:
-        a, b = fr["trained"][li]["codebook"].float(), fr["untrained"][li]["codebook"].float()
-        print(f"check layer {li}: recomputed vs saved k-means init codebook, rel. diff "
-              f"{((a - b).norm() / a.norm()).item():.3f}", flush=True)
+        u = fr["untrained"][li]["latent"].float()
+        x = u.reshape(u.shape[0], -1, 4).transpose(0, 1)
+        err = lambda cb: ((torch.cdist(x, cb.float()).min(-1).values ** 2).sum() / (x ** 2).sum()).item()
+        print(f"check layer {li}: quantization error with recomputed init codebook "
+              f"{err(fr['untrained'][li]['codebook']):.4f}, with saved init codebook "
+              f"{err(fr['trained'][li]['codebook']):.4f}", flush=True)
 
     os.makedirs(os.path.join(os.path.dirname(POOL), "viz"), exist_ok=True)
     path = os.path.join(os.path.dirname(POOL), "viz", "codebook_viz.pt")

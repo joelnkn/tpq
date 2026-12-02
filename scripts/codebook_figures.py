@@ -29,7 +29,7 @@ plt.rcParams.update({"font.size": 7, "axes.edgecolor": INK2, "xtick.color": INK2
 
 
 def sub(latent, ds, j=SUB):
-    return latent.float().numpy()[:, j * ds:(j + 1) * ds]
+    return latent.detach().float().numpy()[:, j * ds:(j + 1) * ds]
 
 
 def flatten(pts, cws):
@@ -91,7 +91,8 @@ def main():
             panel(axes[row, col], sub(d["latent"], 2), d["codebook"][SUB].float().numpy(),
                   f"VQ bottleneck (pairs), {which}", regions=True)
         z = sub(fsq["trained"][li]["latent"], 2)
-        panel(axes[row, 3], z, None, "FSQ bottleneck, trained\n(16×16 grid, same bits)",
+        cells = len(np.unique(np.round(z), axis=0))
+        panel(axes[row, 3], z, None, f"FSQ bottleneck, trained\n16×16 grid (same bits), {cells}/256 cells used",
               grid=np.arange(-8, 8) + 0.5)
     fig.suptitle("8× compression: one sub-vector per layer, held-out C4 tokens", fontsize=8)
     fig.tight_layout()
@@ -101,14 +102,15 @@ def main():
     runs = D["runs"]
     fig, axes = plt.subplots(len(layers), 4, figsize=(7, 1.85 * len(layers)))
     for row, li in enumerate(layers):
-        original(axes[row, 0], li, f"Layer {li}: original K/V, post-hoc VQ\n(8× run, flattened from {ph_ds}D)")
-        for col, (run, which, lab) in enumerate([("vq_r16_ds4_t1.5e+07_s0", "untrained", "untrained"),
-                                                 ("vq_r16_ds4_t1.5e+07_s0", "trained", "trained"),
-                                                 ("vq_r16_ds4_frozen_t1.5e+07_s0", "trained", "trained, fixed codebook")], 1):
+        original(axes[row, 0], li, f"Layer {li}: original K/V\n(post-hoc VQ, 8× run)")
+        for col, (run, which, lab) in enumerate([("vq_r16_ds4_t1.5e+07_s0", "untrained", "VQ, untrained"),
+                                                 ("vq_r16_ds4_t1.5e+07_s0", "trained", "VQ, trained"),
+                                                 ("vq_r16_ds4_frozen_t1.5e+07_s0", "trained", "VQ, trained,\nfixed codebook")], 1):
             d = runs[run][which][li]
             p, c = flatten(sub(d["latent"], 4), d["codebook"][SUB].float().numpy())
-            panel(axes[row, col], p, c, f"VQ bottleneck (groups of 4), {lab}\n(flattened from 4D)")
-    fig.suptitle("16× compression: one sub-vector per layer, held-out C4 tokens", fontsize=8)
+            panel(axes[row, col], p, c, lab)
+    fig.suptitle("16× compression, VQ bottleneck with groups of 4: one sub-vector per layer, held-out C4 tokens.\n"
+                 "All panels flattened from 4D to 2D, so codewords that look close may not be.", fontsize=8)
     fig.tight_layout()
     save(fig, "codebooks_16x")
 
