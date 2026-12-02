@@ -362,7 +362,7 @@ Local mode, 16 held-out C4 windows; `results/kvb/kv_error_summary.json`, `result
 |---|---|---|---|---|---|---|
 | FSQ init | 0.011 | 0.157 | 0.458 | 0.34 | 12.41 | 1.553 |
 | FSQ trained | 0.013 | 0.201 | 0.603 | 0.39 | 2.46 | 0.271 |
-| VQ init | 0.008 | 0.112 | 0.084 | 0.53 | 1.36 | 0.212 |
+| VQ init | 0.008 | 0.112 | 0.084 | 0.53 | 1.32 | 0.202 |
 | VQ trained | 0.008 | 0.115 | 0.127 | 0.53 | 0.41 | 0.115 |
 | VQ frozen | 0.008 | 0.120 | 0.120 | 0.53 | 0.44 | 0.122 |
 | post-hoc PQ | 0.028 | 0.306 | 0.543 | 0.47 | 4.65 | 1.419 |
@@ -374,17 +374,33 @@ error lands on the keys that get attended).
 Against the expectations:
 1. **Not met.** Training does not move K error into channels the queries use less (FSQ 0.34 → 0.39,
    VQ 0.53 → 0.53). TaSQ is lowest (0.21), as designed.
-2. **Not measurable as built.** V error per token falls steeply with the attention the token receives,
-   identically for every method, including untrained ones. So the curve reflects the data, not
-   the methods (for one, later tokens receive less attention because fewer queries can see them). It needs per-token ‖v‖²
-   to normalize; not stored.
+2. **Weak.** Per-token relative V error (‖Δv‖²/‖v‖², sink excluded) is mildly lower on tokens that get
+   more attention, for every method (about 1.15× the mean in the least-attended decile and 0.82× in
+   the most). Trained FSQ tilts slightly more than its init; trained VQ is the same as its init.
 3. **Met.** Frozen and learned VQ are the same on every measure.
 4. **Met, more strongly than expected.** Training makes raw error *worse*: FSQ V 0.157 → 0.201,
-   attention output 0.46 → 0.60; VQ attention output 0.084 → 0.127. Meanwhile KL drops 6× (FSQ) and
-   2× (VQ). What changes is where the logit error lands. At init, error concentrates on the keys
-   that get attended (FSQ 12.4×, VQ 1.4×). After training it is moved off them (FSQ 2.5, VQ 0.41).
-   Training trades reconstruction for getting the attended logits right, which no
-   reconstruction-based method (post-hoc PQ 4.65, TaSQ 0.99) does.
+   attention output 0.46 → 0.60; VQ attention output 0.084 → 0.127. Yet KL drops 6× (FSQ) and 2× (VQ).
+
+**Where the logit error went: the attention sink.** Position 0 of each window receives ~50% of all
+attention. Its share of the attention-weighted logit error:
+
+| | init | trained |
+|---|---|---|
+| FSQ | 0.96 | 0.84 |
+| VQ | 0.71 | 0.27 |
+
+The references: VQ frozen 0.31, post-hoc PQ 0.90, TaSQ 0.003 (TaSQ's per-token scale handles the
+sink almost exactly). Positions 1–15 get average error for every method. So the "logit error on
+attended keys" ratio above is almost entirely about one token.
+
+Takeaways:
+- Most of what training buys at the K side is getting the sink key right.
+- An fp16 sink token (as KIVI/StreamingLLM-style methods keep) or TaSQ-style per-token scale might
+  give an untrained or FSQ bottleneck much of that for free. Untested.
+- FSQ still leaves 84% of its attention-weighted logit error on the sink, which may be part of why
+  it trails VQ at 16×.
+- The sink's *relative* V error is large for FSQ (17×) and PQ (10×), but its ‖v‖ is tiny, so the
+  absolute V error there is small and matters little.
 
 ## Caveats
 

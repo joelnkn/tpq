@@ -17,10 +17,10 @@ They capture eval noise, not training-run noise (see F3).
 | `fsq_r32_L4_t1.5e+07_s0` | FSQ L=4, 32×, seed 0 | 1.1673 | 46.11 | 85.76 | 0.104 | 0.95 | 19,987 |
 | `fsq_r32_t1.5e+07_s0` | FSQ L=16, 32×, seed 0 | 1.1618 | 46.66 | 77.16 | 0.144 | 0.83 | 21,555 |
 | `fsq_r8_t1.5e+07_s0` | FSQ L=16, 8×, seed 0 | 0.9413 | 15.78 | 25.55 | 0.642 | 0.88 | 17,870 |
-| `tasq_g16b8_s0` | TaSQ (published, training-free) g=16 b=8, 31.5×, seed 0 | 1.6047 | 203.40 | 246.81 | pending | — | — |
-| `tasq_g4b8_s0` | TaSQ (published, training-free) g=4 b=8, 8.0×, seed 0 | 0.9701 | 16.79 | 24.24 | pending | — | — |
-| `tasq_g8b10_s0` | TaSQ (published, training-free) g=8 b=10, 12.7×, seed 0 | 1.0322 | 22.15 | 31.66 | pending | — | — |
-| `tasq_g8b8_s0` | TaSQ (published, training-free) g=8 b=8, 15.9×, seed 0 | 1.1304 | 31.66 | 46.81 | pending | — | — |
+| `tasq_g16b8_s0` | TaSQ (published, training-free) g=16 b=8, 31.5×, seed 0 | 1.6047 | 203.40 | 246.81 | 0.000 | — | — |
+| `tasq_g4b8_s0` | TaSQ (published, training-free) g=4 b=8, 8.0×, seed 0 | 0.9701 | 16.79 | 24.24 | 0.579 | — | — |
+| `tasq_g8b10_s0` | TaSQ (published, training-free) g=8 b=10, 12.7×, seed 0 | 1.0322 | 22.15 | 31.66 | 0.329 | — | — |
+| `tasq_g8b8_s0` | TaSQ (published, training-free) g=8 b=8, 15.9×, seed 0 | 1.1304 | 31.66 | 46.81 | 0.119 | — | — |
 | `vq_r16_ds4_frozen_t1.5e+07_s0` | VQ ds=4, frozen codebook, 16×, seed 0 | 0.9579 | 16.83 | 28.94 | 0.540 | 0.90 | 8,008 |
 | `vq_r16_ds4_t1.5e+07_s0` | VQ ds=4, 16×, seed 0 | 0.9551 | 16.84 | 27.28 | 0.536 | 0.88 | 7,962 |
 | `vq_r16_ds4_t1.5e+07_s1` | VQ ds=4, 16×, seed 1 | 0.9547 | 16.99 | 29.33 | 0.556 | 0.88 | 7,928 |
@@ -112,14 +112,27 @@ Validity gate: TaSQ g8b8 must beat our post-hoc PQ at 16× on BPB, or the port i
 
 | comparison (A − B) | C4 BPB (lower better) | RULER@8k (higher better) |
 |---|---|---|
-| gate: TaSQ g8b8 − post-hoc PQ 16× | -0.253 [-0.262, -0.245] | pending |
-| 16×: trained VQ − TaSQ g8b8 | -0.177 [-0.183, -0.170] | pending |
-| 16×: trained FSQ − TaSQ g8b8 | -0.120 [-0.124, -0.116] | pending |
-| 16× trained VQ − TaSQ g8b10 (published config) | -0.078 [-0.082, -0.074] | pending |
-| 8×: trained VQ ds=2 − TaSQ g4b8 (exploratory) | -0.040 [-0.043, -0.037] | pending |
-| 8×: trained FSQ − TaSQ g4b8 (exploratory) | -0.029 [-0.031, -0.027] | pending |
-| 32×: trained VQ − TaSQ g16b8 (exploratory) | -0.589 [-0.608, -0.572] | pending |
-| 32×: trained FSQ − TaSQ g16b8 (exploratory) | -0.444 [-0.460, -0.430] | pending |
+| gate: TaSQ g8b8 − post-hoc PQ 16× | -0.253 [-0.262, -0.245] | +0.114 [+0.092, +0.136] |
+| 16×: trained VQ − TaSQ g8b8 | -0.177 [-0.183, -0.170] | +0.416 [+0.380, +0.452] |
+| 16×: trained FSQ − TaSQ g8b8 | -0.120 [-0.124, -0.116] | +0.246 [+0.213, +0.279] |
+| 16× trained VQ − TaSQ g8b10 (published config) | -0.078 [-0.082, -0.074] | +0.206 [+0.174, +0.238] |
+| 8×: trained VQ ds=2 − TaSQ g4b8 (exploratory) | -0.040 [-0.043, -0.037] | +0.118 [+0.090, +0.148] |
+| 8×: trained FSQ − TaSQ g4b8 (exploratory) | -0.029 [-0.031, -0.027] | +0.063 [+0.033, +0.094] |
+| 32×: trained VQ − TaSQ g16b8 (exploratory) | -0.589 [-0.608, -0.572] | +0.298 [+0.267, +0.328] |
+| 32×: trained FSQ − TaSQ g16b8 (exploratory) | -0.444 [-0.460, -0.430] | +0.144 [+0.119, +0.169] |
 
+**Outcome: trained VQ beats TaSQ at 16×; trained FSQ beats TaSQ at 16×; trained VQ also beats TaSQ's published configuration with 21% fewer bits.**
 
-**Pending:** waiting on `ruler_tasq_g16b8_s0.json`, `ruler_tasq_g4b8_s0.json`, `ruler_tasq_g8b10_s0.json`, `ruler_tasq_g8b8_s0.json`.
+## F8: where the K/V error goes (16×, held-out C4)
+
+Question: does training even out quantization error, or move it somewhere harmless? Short answer: it moves key error off the attention-sink token (position 0, which receives ~50% of all attention). Raw reconstruction gets slightly worse. Details and caveats: PLAN.md F8; figures: `results/kvb/figures/kverr_*.png`.
+
+| | rel. V err | rel. attn-out err | logit err on attended keys ÷ avg | sink share of attn-weighted logit err | KL vs original |
+|---|---|---|---|---|---|
+| FSQ init | 0.157 | 0.458 | 12.41 | 0.96 | 1.553 |
+| FSQ trained | 0.201 | 0.603 | 2.46 | 0.83 | 0.271 |
+| VQ init | 0.112 | 0.084 | 1.32 | 0.71 | 0.202 |
+| VQ trained | 0.115 | 0.127 | 0.41 | 0.27 | 0.115 |
+| VQ frozen codebook | 0.120 | 0.120 | 0.44 | 0.31 | 0.122 |
+| post-hoc PQ | 0.306 | 0.543 | 4.65 | 0.90 | 1.419 |
+| TaSQ g8b8 | 0.331 | 0.191 | 0.99 | 0.00 | 0.591 |

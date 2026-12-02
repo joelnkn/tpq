@@ -294,6 +294,26 @@ def main():
         L += ["", p]
     L.append("")
 
+    # ---- F8 where the K/V error goes (descriptive; details in PLAN.md)
+    kp = os.path.join(RES, "kv_error_summary.json")
+    if os.path.exists(kp):
+        e = json.load(open(kp))
+        g = lambda n, k: e[n]["local"][k]  # noqa: E731
+        L += ["## F8: where the K/V error goes (16×, held-out C4)", "",
+              "Question: does training even out quantization error, or move it somewhere harmless? "
+              "Short answer: it moves key error off the attention-sink token (position 0, which receives ~50% of "
+              "all attention). Raw reconstruction gets slightly worse. "
+              "Details and caveats: PLAN.md F8; figures: `results/kvb/figures/kverr_*.png`.", "",
+              "| | rel. V err | rel. attn-out err | logit err on attended keys ÷ avg | sink share of attn-weighted logit err | KL vs original |",
+              "|---|---|---|---|---|---|"]
+        for n, lab in (("fsq_r16_init", "FSQ init"), ("fsq_r16", "FSQ trained"), ("vq_r16_init", "VQ init"),
+                       ("vq_r16", "VQ trained"), ("vq_r16_frozen", "VQ frozen codebook"),
+                       ("pq_r16", "post-hoc PQ"), ("tasq_g8b8", "TaSQ g8b8")):
+            if n in e:
+                L.append(f"| {lab} | {g(n, 'rel_v'):.3f} | {g(n, 'rel_attn_out'):.3f} | {g(n, 'align_k_logits'):.2f} | "
+                         f"{g(n, 'sink_share_attn_weighted_logit_err'):.2f} | {e[n]['e2e']['mean_kl']:.3f} |")
+        L.append("")
+
     text = "\n".join(L).rstrip() + "\n"
     with open(out_path, "w") as f:
         f.write(text)
