@@ -2,7 +2,7 @@
 
 Compressed KV caches in Hugging Face causal LMs.
 
-**Current project: learned product VQ vs FSQ in a trained KV bottleneck** (Qwen3-0.6B). The K/V projections are replaced by `encoder → quantizer → decoder`. Only the bottleneck is trained, and the two quantizers are compared at equal bits per token.
+**Current project: Trained Product Quantization (TPQ) vs FSQ in a trained KV bottleneck** (Qwen3-0.6B). Paper outline, tables and figures: `paper/` (colors: `paper/palette.tex`). The K/V projections are replaced by `encoder → quantizer → decoder`. Only the bottleneck is trained, and the two quantizers are compared at equal bits per token.
 
 | To find | Read |
 |---|---|

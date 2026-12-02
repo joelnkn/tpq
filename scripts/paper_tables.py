@@ -52,11 +52,11 @@ def setup_rows(runs):
     rows = []
     for r in RATIOS:
         group = []
-        for key, method, setting in [("fsq16", "FSQ bottleneck", "16 levels"),
-                                     ("fsq4", "FSQ bottleneck", "4 levels"),
-                                     ("vq2", "VQ bottleneck", "pairs"),
-                                     ("vq4", "VQ bottleneck", "groups of 4"),
-                                     ("posthoc", "Post-hoc VQ", None),
+        for key, method, setting in [("fsq16", "FSQ", "16 levels"),
+                                     ("fsq4", "FSQ", "4 levels"),
+                                     ("vq2", "TPQ", "pairs"),
+                                     ("vq4", "TPQ", "groups of 4"),
+                                     ("posthoc", "Post-hoc PQ", None),
                                      ("tasq", "TaSQ", None)]:
             name = RUNS[key].get(r)
             if name not in runs:
@@ -106,19 +106,19 @@ def table_setup(runs):
 def table_main(runs, rul):
     fp = (bpb(runs, "fp16"), ruler(rul, "fp16"))
     rows = [  # (group, label, {ratio: (bpb, ruler)}, dagger)
-        ("Training-free", "Post-hoc VQ",
+        ("Training-free", "Post-hoc PQ",
          {r: (bpb(runs, n), ruler(rul, n)) for r, n in RUNS["posthoc"].items()}),
         ("Training-free", "TaSQ$^\\ddagger$",
          {r: (bpb(runs, n), ruler(rul, n)) for r, n in RUNS["tasq"].items()}),
-        ("Untrained bottleneck", "FSQ (16 levels)",
+        ("At initialization", "FSQ (16 levels)",
          {r: (bpb(runs, n, init=True), "na") for r, n in RUNS["fsq16"].items()}),
-        ("Untrained bottleneck", "VQ (groups of 4)",
+        ("At initialization", "TPQ (groups of 4)",
          {r: (bpb(runs, n, init=True), "na") for r, n in RUNS["vq4"].items()}),
-        ("Trained bottleneck", "FSQ (16 levels)",
+        ("Trained", "FSQ (16 levels)",
          {r: (bpb(runs, n), ruler(rul, n)) for r, n in RUNS["fsq16"].items()}),
-        ("Trained bottleneck", "VQ (groups of 4)",
+        ("Trained", "TPQ (groups of 4)",
          {r: (bpb(runs, n), ruler(rul, n)) for r, n in RUNS["vq4"].items()}),
-        ("Trained bottleneck", "VQ (pairs)$^\\dagger$",
+        ("Trained", "TPQ (pairs)$^\\dagger$",
          {r: (bpb(runs, n), ruler(rul, n)) for r, n in RUNS["vq2"].items()}),
     ]
     # best per column among compressed methods
@@ -168,10 +168,9 @@ def table_main(runs, rul):
 def table_ablations(runs, rul):
     base = RUNS["fsq16"][16]
     rows = [
-        ("FSQ at VQ's width (4 levels)", RUNS["fsq4"][16], base),
-        ("VQ (groups of 4)", RUNS["vq4"][16], base),
-        ("VQ, fixed codebook", f"vq_r16_ds4_frozen_{T}_s0", base),
-        ("VQ (groups of 4), second seed", f"vq_r16_ds4_{T}_s1", f"fsq_r16_{T}_s1"),
+        ("FSQ at TPQ's width (4 levels)", RUNS["fsq4"][16], base),
+        ("TPQ (groups of 4)", RUNS["vq4"][16], base),
+        ("TPQ (groups of 4), second seed", f"vq_r16_ds4_{T}_s1", f"fsq_r16_{T}_s1"),
     ]
 
     def ci(c):

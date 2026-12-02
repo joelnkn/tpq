@@ -1,0 +1,35 @@
+% POSTER PALETTE
+% Use across architecture diagrams, figures, and graphs.
+% Python figures use the same values from scripts/palette.py; keep the two in sync.
+%
+% Text and structure
+\definecolor{ink}{HTML}{20242A}            % Titles, axis labels, body text, fp16 baseline
+\definecolor{muted}{HTML}{56616D}          % Captions, tick labels, secondary annotations
+\definecolor{connector}{HTML}{697581}      % Arrows, node outlines, axis lines
+\definecolor{grid}{HTML}{DCE1E6}           % Gridlines, table rules, panel dividers
+\definecolor{surface}{HTML}{F2F4F6}        % Fill for shared components, e.g. encoder and decoder
+\definecolor{canvas}{HTML}{FFFFFF}         % Figure and plot backgrounds
+%
+% Emphasis: choose one primary highlight per figure.
+\definecolor{focus}{HTML}{A31F34}          % Primary: MIT red for a key number, outline, or arrow
+\definecolor{focusFill}{HTML}{F8E9EC}      % Pale red background for the primary callout
+\definecolor{noteAccent}{HTML}{6B5591}     % Secondary: plum for a supporting detail or annotation
+\definecolor{noteFill}{HTML}{F1EDF6}       % Pale plum background for a secondary callout
+%
+% Method identities: keep these fixed wherever a method appears.
+% Replace the existing cVQ, cFSQ, and cPQ definitions with these.
+\definecolor{cVQ}{HTML}{2468A2}            % TPQ: blue, circle markers
+\definecolor{cFSQ}{HTML}{B45A12}           % FSQ: burnt orange, square markers
+\definecolor{cPQ}{HTML}{16786F}            % Post-hoc PQ: teal, triangle markers
+%
+% Diagrams: use surface for shared stages and connector for ordinary arrows.
+% For a method-specific stage, use its color for the outline and a 10% tint
+% for the fill (e.g. draw=cVQ, fill=cVQ!10). Use ink for labels.
+%
+% Graphs: use method colors for curves, ink + dashed for the fp16 baseline,
+% and grid for major gridlines. Distinguish learned and frozen TPQ with
+% filled and open blue circles. To highlight a result, keep the point blue
+% and add a focus-colored callout around its value.
+%
+% Callouts: pair focus with focusFill and noteAccent with noteFill.
+% Keep explanatory text in ink; apply the accent to the key phrase or number.
