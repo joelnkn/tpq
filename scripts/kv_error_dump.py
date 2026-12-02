@@ -12,6 +12,7 @@ Statistics, per method and mode:
   per (layer, KV head, channel)  sum dk^2, k^2, dv^2, v^2
   per (layer, token)             sum_{h,c} dk^2, dv^2; mean squared attention-logit error
                                  E[(q_s . RoPE(dk_t))^2 / D] over queries s >= t
+  per (layer, token), original    ||k||^2, ||v||^2 (to normalize the per-token errors)
   per layer                      logit MSE, attention-weighted logit MSE, attention-output error
                                  ||sum_t a_st dv_t||^2 vs ||o||^2 (original attention weights a)
 Method-independent, from the original model: TaSQ's query importance diag(M) per channel, and the
@@ -139,7 +140,7 @@ out = {"model": MODEL, "n_windows": a.n_windows, "T": T, "layers": L, "heads": H
        "token_ids": wins.reshape(-1).clone(), "position": torch.arange(T).repeat(a.n_windows),
        "M_num": torch.zeros(L, H, D, dtype=torch.double), "M_den": 0.0,
        "mass": torch.zeros(L, N), "ch_k2": torch.zeros(L, H, D), "ch_v2": torch.zeros(L, H, D),
-       "o2": torch.zeros(L), "methods": {}}
+       "o2": torch.zeros(L), "tok_k2": torch.zeros(L, N), "tok_v2": torch.zeros(L, N), "methods": {}}
 
 
 
@@ -170,6 +171,8 @@ def ref_window(w, first):
             out["ch_k2"][li] += k.pow(2).sum(0).cpu()
             out["ch_v2"][li] += v.pow(2).sum(0).cpu()
             out["o2"][li] += o.pow(2).sum().cpu()
+            out["tok_k2"][li, sl] = k.pow(2).sum((1, 2)).cpu()
+            out["tok_v2"][li, sl] = v.pow(2).sum((1, 2)).cpu()
         st[li] = {"x": cap[("x", li)], "q": q, "k": k, "v": v, "att": att}
     if first:
         out["M_den"] += T * (T + 1) / 2
