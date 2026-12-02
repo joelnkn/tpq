@@ -23,6 +23,7 @@ Prefixes:
 
 - `ruler_<run>.json`: RULER at 8k for that run's checkpoint (`scripts/kvb_ruler.py`).
 - `fp16.json` and `ruler_fp16.json`: the unmodified model.
+- `tasq_g<g>b<bits>_s<seed>.json`: F7, TaSQ (published training-free VQ) with g channels per group and 2^bits entries (`scripts/tasq_bench.py`). The achieved ratio is in `meta.spec`; calibration is in `$KV_POOL/kvb/<run>/tasq.pt`.
 - `sel_*` and `select_decision.json`: the ds = 2 vs 4 selection at 16× (3M tokens).
 - `smoke_*`: pipeline smoke tests. Ignore them.
 

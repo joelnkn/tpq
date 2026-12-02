@@ -8,6 +8,7 @@
 #   slurm/kvb_submit.sh main <ds>         # 6 training jobs + fp16 eval, then RULER for each (afterok)
 #   slurm/kvb_submit.sh followup          # PLAN.md follow-ups: 6 training jobs, then RULER for each
 #   slurm/kvb_submit.sh posthoc           # F5 baseline: k-means PQ on the unmodified model's [k;v], 3 ratios
+#   slurm/kvb_submit.sh tasq              # F7: TaSQ (published training-free VQ), 4 configs, then RULER each
 #   slurm/kvb_submit.sh ruler <ckpt|fp16> # one RULER job
 #
 # Extra sbatch flags via SB, e.g.  SB="--gres=gpu:h200:1" slurm/kvb_submit.sh main 2
@@ -91,11 +92,20 @@ posthoc)  # PLAN.md F5: unmodified model, k-means product VQ fit to its own [k; 
         echo "$name: fit $id, ruler $rid"
     done
     ;;
+tasq)  # PLAN.md F7: TaSQ calibrated on C4, no fp16 window; g8b8 ~16x, g8b10 = published (~12.7x), g4b8 ~8x, g16b8 ~32x
+    for cfg in "8 8" "8 10" "4 8" "16 8"; do
+        read -r g b <<< "$cfg"; name="tasq_g${g}b${b}_s0"
+        id=$(sub kvb-$name 3:00:00 -- python scripts/tasq_bench.py --g $g --bits $b --name "$name")
+        dep=(); if [ "$id" != DRY ]; then dep=(--dependency=afterok:$id); fi
+        rid=$(sub kvb-ruler-$name 6:00:00 "${dep[@]}" -- python scripts/kvb_ruler.py --tasq "$POOL/$name/tasq.pt")
+        echo "$name: calibrate+eval $id, ruler $rid"
+    done
+    ;;
 ruler)
     T=${2:?"usage: ruler <ckpt path | fp16>"}
     if [ "$T" = fp16 ]; then sub kvb-ruler-fp16 6:00:00 -- python scripts/kvb_ruler.py --fp16
     else sub kvb-ruler 6:00:00 -- python scripts/kvb_ruler.py --ckpt "$T"; fi
     ;;
 *)
-    sed -n 2,13p "$0"; exit 1 ;;
+    sed -n 2,14p "$0"; exit 1 ;;
 esac

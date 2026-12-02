@@ -63,6 +63,50 @@ Purpose: decide what new question `PLAN.md` should answer before spending GPU ti
   - It never tests whether EMA learning matters. Our F4 (frozen ≈ learned at 16×) is evidence it may not, at least inside a trained bottleneck.
   - Residual VQ is a third kind of joint quantizer, alongside product VQ and a fixed lattice, and a candidate arm after F4. It costs 8 sequential codebook searches per group to encode.
 
+### TaSQ — Cheong, Son, Yoo, Oct 2026 ([2610.03027](https://arxiv.org/abs/2610.03027), arXiv v1; code: mscheong01/tasq, Apache-2.0). *Added 2026-12-01. Our F7 baseline.*
+- **Method:** vector quantization for the 1-bit regime.
+  - **Keys** are quantized before RoPE and after the model's `k_norm` (the code applies `k_norm` for Qwen3). Three transforms are applied first, and the paper says they can be merged into the projection weights and codebooks:
+    1. Query-guided diagonal channel weights, w = sqrt(diag M), where M = E over causal pairs of R_pᵀ q_t q_tᵀ R_p.
+    2. One fp16 RMS scale per token, shared across all KV heads.
+    3. Channel grouping by covariance (min-weight matching), with RoPE pairs never split.
+  - **Values** use plain contiguous VQ (CQ-style).
+  - **Codebooks:** per layer, KV head and 8-channel group, with 1024 entries. They're fit by Fisher-weighted k-means on 64 × 2048 calibration tokens (GPQA + code).
+  - No model weights are trained. The Fisher weights do need backprop, so "training-free" means "no weights or codebooks trained by gradient".
+- **Bits:**
+  - K: 1.266 bits per element, from 10/8 for the index plus 16/(8·128) for the scale. V: 1.250 bits. That's about 12.7×.
+  - Codebooks and the fp16 window are excluded from that count. The window is 64 recent tokens, or 64 prefix plus 256 recent for reasoning tasks.
+  - Nothing is reported below 1 bit or at 2 bits.
+- **Results:**
+  - Beats CQ, NSNQuant and NovaKV. Average over the general tasks on Qwen3-4B: 72.5 vs 76.2 for bf16 (CQ 59.8, NovaKV 71.0).
+  - RULER NIAH at 8k: Llama-3.1-8B-Instruct 93.2 vs 98.8; Qwen3-4B-Thinking 98.7 vs 100.
+  - WikiText-2 perplexity, base Llama-3.1-8B, no fp16 window: 8.46 vs 6.24.
+- **Systems:** SGLang with fused Triton decode kernels. 1.87× throughput, and encoding adds 10–14% to time-to-first-token at 8–32k.
+- **Not in the paper:** Qwen3-0.6B, base models in the main tables, C4 or full RULER, KIVI, and any trained baseline.
+- **Why it's our literature baseline (F7):**
+  - it's the strongest published training-free method at our 16× rate;
+  - it quantizes keys at the same pre-RoPE point as our bottleneck;
+  - it already handles Qwen3's qk-norm;
+  - its code is public;
+  - LoopVQ (same group) and CALFA-KV both use it as their baseline.
+
+  Ported as `kvcluster/tasq.py`. PLAN.md F7 lists the deviations.
+
+### CALFA-KV — Tian et al. (Intellifusion), Nov 2026 ([2611.10511](https://arxiv.org/abs/2611.10511), arXiv v1; code: XiancaiTian/CALFA-KV). *Added 2026-12-01. Noted, not run.*
+- **Method:** builds on TaSQ. Same grouped VQ: keys before RoPE and after native key norm, with a RoPE-pair-preserving permutation and a per-token fp16 key scale. Codebooks are per layer, KV head and group, over 8 channels, with 256 or 1024 entries. Two additions:
+  1. **Joint calibration:** a key center, a radial diagonal and the codebooks are fit jointly by damped Gauss-Newton to minimize the projected attention-output error. It uses 48 fit and 16 selection windows.
+  2. **Fisher-chosen fp16 anchors:** up to N = 56 full-precision K/V pairs per layer and KV head, kept as a side channel.
+- **Bits:** 1.00 nominal (d8b8) or 1.25 (d8b10), counting indices only. Anchors, the recent window and codebooks are excluded. By the fetch agent's arithmetic, anchors alone add about 11% at 8k. Nothing below 1 bit or at 2 bits.
+- **Results:** task accuracy only (GSM8K, IFEval, HumanEval+, LiveCodeBench, LongBench, MATH500, GPQA), on Qwen3-4B-Instruct, Llama-3.1-8B-Instruct and Qwen3-30B-A3B.
+  - Qwen3-4B, 7-task mean: bf16 66.95, CALFA at 1 bit 64.03, joint calibration without anchors 62.56, their adaptation of TaSQ 59.60.
+  - They report VecInfer at 13.79 and KIVI at 12.33 at about 1 bit†, i.e. both collapse at this rate. This came from the part of the HTML that was summarized, not read verbatim.
+- **Why it isn't our F7 baseline:**
+  - its anchors make the effective rate higher than the nominal one, so equal bytes requires turning them off or counting them;
+  - its Gauss-Newton calibration sits between calibration and training;
+  - there's no perplexity or RULER, and only instruct models of 4B and up;
+  - it's a one-month-old preprint.
+
+  It's the "current best" to add later, run with anchors off (joint calibration only) or with anchors counted.
+
 ### AATC, transform coding view — Laus et al., Aug 2026 ([2608.14191](https://arxiv.org/abs/2608.14191))
 - **Method:** whitening + SVD transform (≈ PCA, ≈ Palu/KVTC), then **reverse-waterfilling bit allocation** with an attention-aware distortion. Value weights come from the norms of W_O columns. Low-rank happens implicitly when channels get 0 bits. Nothing is trained.
 - **Results:** beats Palu, but only at unequal ratios (5.82× vs 5.39×). Llama-3.1-8B, Qwen2.5-7B.
@@ -79,12 +123,12 @@ Purpose: decide what new question `PLAN.md` should answer before spending GPU ti
 - VecInfer ([2510.06175](https://arxiv.org/abs/2510.06175))
 - NSNQuant ([2505.18231](https://arxiv.org/abs/2505.18231))
 - CommVQ ([2506.18879](https://arxiv.org/abs/2506.18879)): learned encoder and codebook, LLM frozen
-- TaSQ ([2610.03027](https://arxiv.org/abs/2610.03027))
+- TaSQ ([2610.03027](https://arxiv.org/abs/2610.03027)): see its own entry above (our F7 baseline)
 - MeltKV ([2611.18652](https://arxiv.org/abs/2611.18652)): calibration-only, value codebooks shared across heads, baselines KVQuant/CQ/MILLION
 - NOVA-KV ([2608.04074](https://arxiv.org/abs/2608.04074))
 - GSRQ ([2607.01065](https://arxiv.org/abs/2607.01065))
 - RVQ for KV (Kumar, [2410.15704](https://arxiv.org/abs/2410.15704)): residual VQ, EMA codebooks, optional attention fine-tune; see its own entry above
-- CALFA-KV ([2611.10511](https://arxiv.org/abs/2611.10511))
+- CALFA-KV ([2611.10511](https://arxiv.org/abs/2611.10511)): see its own entry above
 
 ### Low-rank trained in (the MLA conversion line)
 - **MHA2MLA** ([2502.14837](https://arxiv.org/abs/2502.14837), ACL'25): partial-RoPE + joint SVD; Llama2-7B KV −92% at ~1% LongBench drop with 0.3–0.6% of the data.

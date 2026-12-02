@@ -48,6 +48,9 @@ def describe(d):
     a = d["meta"].get("args", {})
     if a.get("fp16") or "quant" not in a:
         return "fp16 (unmodified model)"
+    if a["quant"] == "tasq":
+        sp = d["meta"].get("spec", {})
+        return f"TaSQ (published, training-free) g={a['g']} b={a['bits']}, {sp.get('ratio', 0):.1f}×, seed {a.get('seed', 0)}"
     q, r = a["quant"], f"{a['ratio']:g}×"
     if q == "fsq":
         s = f"FSQ L={a['L']}"
@@ -255,6 +258,41 @@ def main():
     p = pending(runs, ruler, *f5)
     if p:
         L += [p, ""]
+
+    # ---- F7 TaSQ
+    L += ["## F7: TaSQ, the published training-free baseline", "",
+          "Validity gate: TaSQ g8b8 must beat our post-hoc PQ at 16× on BPB, or the port is suspect. "
+          "Rule at 16×: a trained arm wins if its BPB CI is below 0 and RULER is not lower vs TaSQ g8b8 "
+          "(15.9×, 0.8% more bits). Stretch: vs TaSQ's published g8b10 (12.7×, 26% more bits). "
+          "8× and 32× are exploratory (rates TaSQ's paper didn't test).", ""]
+    L += header()
+    t16, t_pub = "tasq_g8b8_s0", "tasq_g8b10_s0"
+    gate = Cmp(runs, ruler, t16, "pq_r16_s0")
+    f6 = {arm: Cmp(runs, ruler, f"{arm}_r16{ext}_{T}_s0", t16) for arm, ext in (("vq", "_ds4"), ("fsq", ""))}
+    stretch = Cmp(runs, ruler, f"vq_r16_ds4_{T}_s0", t_pub)
+    L.append(gate.row("gate: TaSQ g8b8 − post-hoc PQ 16×"))
+    L.append(f6["vq"].row("16×: trained VQ − TaSQ g8b8"))
+    L.append(f6["fsq"].row("16×: trained FSQ − TaSQ g8b8"))
+    L.append(stretch.row("16× trained VQ − TaSQ g8b10 (published config)"))
+    expl = [Cmp(runs, ruler, f"vq_r8_ds2_{T}_s0", "tasq_g4b8_s0"), Cmp(runs, ruler, f"fsq_r8_{T}_s0", "tasq_g4b8_s0"),
+            Cmp(runs, ruler, f"vq_r32_ds4_{T}_s0", "tasq_g16b8_s0"), Cmp(runs, ruler, f"fsq_r32_{T}_s0", "tasq_g16b8_s0")]
+    for c, lab in zip(expl, ("8×: trained VQ ds=2 − TaSQ g4b8", "8×: trained FSQ − TaSQ g4b8",
+                             "32×: trained VQ − TaSQ g16b8", "32×: trained FSQ − TaSQ g16b8")):
+        L.append(c.row(lab + " (exploratory)"))
+    L.append("")
+    if gate.bpb is not None and not gate.a_bpb_better():
+        L.append("**Gate failed: TaSQ does not beat our post-hoc PQ on BPB. Suspect the port; don't report F7 yet.**")
+    elif all(c.ready for c in f6.values()):
+        res = []
+        for arm, c in f6.items():
+            res.append(f"trained {arm.upper()} {'beats' if c.a_wins() else 'does not beat'} TaSQ at 16×")
+        if stretch.ready and stretch.a_wins():
+            res.append("trained VQ also beats TaSQ's published configuration with 21% fewer bits")
+        L.append("**Outcome: " + "; ".join(res) + ".**")
+    p = pending(runs, ruler, gate, *f6.values(), stretch, *expl)
+    if p:
+        L += ["", p]
+    L.append("")
 
     text = "\n".join(L).rstrip() + "\n"
     with open(out_path, "w") as f:

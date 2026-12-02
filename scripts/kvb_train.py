@@ -75,15 +75,7 @@ model.config.use_cache = False
 model.eval()
 
 # ---- eval sets (same windows for every run)
-evalsets = {}
-names = [e for e in a.evals.split(",") if e]
-if "c4" in names:
-    w = kvb.pack(tok, kvb.c4_texts("validation", 0), a.n_c4 * 1024 + 1024, 1024)[: a.n_c4]
-    evalsets["c4"] = (w, kvb.window_bytes(tok, w))
-if "wikitext" in names:
-    evalsets["wikitext"] = (kvb.wikitext_windows(tok, 1024, a.n_wiki), None)
-if "pg19" in names:
-    evalsets["pg19"] = (kvb.pg19_windows(tok, a.pg19_len, a.n_pg19), None)
+evalsets = kvb.make_evalsets(tok, [e for e in a.evals.split(",") if e], a.n_c4, a.n_wiki, a.n_pg19, a.pg19_len)
 
 meta = {"name": name, "args": vars(a), "model": a.model, "device": torch.cuda.get_device_name() if dev == "cuda" else dev,
         "git": subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip(),

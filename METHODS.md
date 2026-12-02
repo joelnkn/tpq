@@ -34,6 +34,8 @@ A quick key to the names. Prior-work summaries are from memory; check the papers
 - **LoopVQ** ([2611.05304](https://arxiv.org/abs/2611.05304), Nov 2026): shared VQ codebooks for K and V, initialized by k-means and then **fine-tuned with KL to the full-precision model**, weights frozen. For looped transformers (Ouro, Huginn), 0.25–0.5 bits per element.
 - **NOVA-KV** ([2608.04074](https://arxiv.org/abs/2608.04074), Aug 2026): offline transforms from query/key statistics, then shared VQ for keys and INT2 for values. Frozen, no training.
 - **Transformer-VQ** (Lingle, ICLR 2024): VQ keys (one codebook per layer), trained from scratch for linear-time attention. The cache is a fixed-size set of per-codeword value sums. Position appears only within a local window; there is no RoPE. See `LITREVIEW.md`.
+- **TaSQ** (Cheong, Son & Yoo, 2026, [2610.03027](https://arxiv.org/abs/2610.03027)): about 1-bit VQ of pre-RoPE keys (query-guided weights, a cross-head token scale, covariance-aware groups that keep RoPE pairs together) and plain VQ of values. Fisher-weighted k-means on calibration data, nothing trained. About 12.7×. **Our published training-free baseline (F7)**, ported in `kvcluster/tasq.py`.
+- **CALFA-KV** (Tian et al., 2026, [2611.10511](https://arxiv.org/abs/2611.10511)): TaSQ plus joint Gauss-Newton calibration and fp16 "anchor" tokens outside the nominal 1 bit. Noted, not run (see `LITREVIEW.md`).
 - **RVQ for KV** (Kumar, 2024, [2410.15704](https://arxiv.org/abs/2410.15704)): residual VQ (8 × 2048-entry codebooks per 32-dim group) on the model's own pre-RoPE K/V outputs, with EMA codebooks and no encoder or decoder. Optional attention fine-tune. About 5.5×. Closest prior work to our F5 post-hoc baseline. See `LITREVIEW.md`.
 
 **VQ-VAE** (2017) is not a KV method. It supplies our discrete arm's training recipe: straight-through gradients, commitment loss, an EMA codebook, and restarts for unused entries.
@@ -42,7 +44,7 @@ A quick key to the names. Prior-work summaries are from memory; check the papers
 
 | | Table built per sequence | Shared table |
 |---|---|---|
-| **Model frozen** | PQCache, ClusterKV (keys, for selection); **our #2, #3** | CQ, MILLION, VecInfer, CommVQ, NSNQuant, RVQ-KV; **our #5** (bottleneck trained, backbone frozen) and **F5** |
+| **Model frozen** | PQCache, ClusterKV (keys, for selection); **our #2, #3** | CQ, MILLION, VecInfer, CommVQ, NSNQuant, RVQ-KV, TaSQ, CALFA-KV; **our #5** (bottleneck trained, backbone frozen) and **F5** |
 | **Model trained** | — | RVQ-KV with fine-tune; Transformer-VQ (from scratch, keys only); **our #4 discrete arm** |
 
 ## Our methods
