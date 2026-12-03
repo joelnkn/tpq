@@ -41,14 +41,6 @@ PEND = r"\textit{pend.}"
 NA = "--"
 
 
-def bpb(runs, name, init=False):
-    d = runs.get(name)
-    if d is None:
-        return None
-    e = d.get("eval_init" if init else "eval")
-    return e["c4"]["bpb"] if e else None
-
-
 def ruler(rul, name):
     r = rul.get(name)
     return sum(r.values()) / len(r) if r else None
@@ -140,49 +132,51 @@ def table_setup(runs):
 
 # --------------------------------------------------------------------------- Table 2: main results
 
+def metric(runs, name, key, init=False):
+    """key: c4 BPB, or wikitext / pg19 perplexity."""
+    d = runs.get(name)
+    if d is None:
+        return None
+    e = d.get("eval_init" if init else "eval")
+    if not e:
+        return None
+    return e["c4"]["bpb"] if key == "c4" else e[key]["ppl"]
+
+
+METRICS = [("c4", "C4 BPB ↓", min, "{:.3f}"), ("wikitext", "WikiText ppl ↓", min, "{:.1f}"),
+           ("pg19", "PG-19 ppl ↓", min, "{:.1f}"), ("ruler", "RULER ↑", max, "{:.3f}")]
+
+
 def table_main(runs, rul):
-    fp = (bpb(runs, "fp16"), ruler(rul, "fp16"))
-    spec = [  # (group, label, {ratio: (bpb, ruler)})
-        ("Training-free", "Post-hoc PQ", {r: (bpb(runs, n), ruler(rul, n)) for r, n in RUNS["posthoc"].items()}),
-        ("Training-free", "TaSQ‡", {r: (bpb(runs, n), ruler(rul, n)) for r, n in RUNS["tasq"].items()}),
-        ("At initialization", "FSQ", {r: (bpb(runs, n, init=True), "na") for r, n in RUNS["fsq16"].items()}),
-        ("At initialization", "TPQ", {r: (bpb(runs, n, init=True), "na") for r, n in RUNS["tpq"].items()}),
-        ("Trained", "FSQ", {r: (bpb(runs, n), ruler(rul, n)) for r, n in RUNS["fsq16"].items()}),
-        ("Trained", "TPQ", {r: (bpb(runs, n), ruler(rul, n)) for r, n in RUNS["tpq"].items()}),
-    ]
-    best = {}
+    """Ratios as row panels, metrics as columns."""
+    def vals(name, init=False):
+        out = [metric(runs, name, k, init) for k, *_ in METRICS[:3]]
+        out.append("na" if init else ruler(rul, name))
+        return out
+
+    header = ["", "Method"] + [m[1] for m in METRICS]
+    fp = vals("fp16")
+    groups = [(None, [["16-bit model", ""] + [f.format(v) for v, (_, _, _, f) in zip(fp, METRICS)]])]
     for r in RATIOS:
-        b = [v[r][0] for _, _, v in spec if r in v and v[r][0] is not None]
-        u = [v[r][1] for _, _, v in spec if r in v and isinstance(v[r][1], float)]
-        best[r] = (min(b) if b else None, max(u) if u else None)
-
-    def cell(x, is_best):
-        if x == "na":
-            return "--"
-        if x is None:
-            return PEND
-        return (f"{x:.3f}", is_best)
-
-    header = ["", "Method"] + [f"{r}× {m}" for r in RATIOS for m in ("BPB ↓", "RULER ↑")]
-    hdr = " & ".join(f"\\multicolumn{{2}}{{c}}{{{r}$\\times$}}" for r in RATIOS)
-    header_tex = [f" & & {hdr} \\\\",
-                  " ".join(f"\\cmidrule(lr){{{3 + 2 * i}-{4 + 2 * i}}}" for i in range(len(RATIOS))),
-                  r" & Method & " + " & ".join(["BPB $\\downarrow$ & RULER $\\uparrow$"] * len(RATIOS)) + r" \\"]
-    groups = [(None, [["16-bit model", ""] + [f"{fp[0]:.3f}", f"{fp[1]:.3f}"] * len(RATIOS)])]
-    prev = None
-    for group, label, vals in spec:
-        cells = []
-        for r in RATIOS:
-            b, u = vals.get(r, (None, None))
-            cells += [cell(b, b is not None and b == best[r][0]),
-                      cell(u, isinstance(u, float) and u == best[r][1])]
-        row = [group if group != prev else "", label] + cells
-        if group != prev:
-            groups.append((None, [row]))
-            prev = group
-        else:
-            groups[-1][1].append(row)
-    return header, groups, "ll" + "rr" * len(RATIOS), header_tex
+        spec = [("Training-free", "Post-hoc PQ", vals(RUNS["posthoc"][r])),
+                ("", "TaSQ‡", vals(RUNS["tasq"][r])),
+                ("At initialization", "FSQ", vals(RUNS["fsq16"][r], init=True)),
+                ("", "TPQ", vals(RUNS["tpq"][r], init=True)),
+                ("Trained", "FSQ", vals(RUNS["fsq16"][r])),
+                ("", "TPQ", vals(RUNS["tpq"][r]))]
+        best = []
+        for j, (_, _, pick, _) in enumerate(METRICS):
+            col = [v[j] for *_, v in spec if isinstance(v[j], float)]
+            best.append(pick(col) if col else None)
+        rows = []
+        for group, label, v in spec:
+            cells = []
+            for j, (_, _, _, f) in enumerate(METRICS):
+                x = v[j]
+                cells.append("--" if x == "na" else PEND if x is None else (f.format(x), x == best[j]))
+            rows.append([group, label] + cells)
+        groups.append((f"{r}× compression", rows))
+    return header, groups, "ll" + "r" * len(METRICS)
 
 
 # --------------------------------------------------------------------------- Table 3: ablations
@@ -238,7 +232,7 @@ def main():
     os.makedirs(OUT, exist_ok=True)
     setup, main_t, abl = table_setup(runs), table_main(runs, rul), table_ablations(runs, rul)
     tex = {"setup": render(setup[0], setup[1], "tex", setup[2]),
-           "main": render(main_t[0], main_t[1], "tex", main_t[2], main_t[3]),
+           "main": render(main_t[0], main_t[1], "tex", main_t[2]),
            "ablations": render(abl[0], abl[1], "tex", abl[2])}
     for name, body in tex.items():
         path = os.path.join(OUT, f"{name}.tex")
@@ -251,8 +245,9 @@ def main():
           "not per token. FSQ uses 16 levels at every ratio (4 levels at TPQ's width is worse; ablations).", "",
           render(setup[0], setup[1], "md", setup[2]), "",
           "## Main results", "",
-          "At initialization: closed-form init, no training (no RULER run). Bold: best compressed method per "
-          "column. TPQ is at the configuration above (pairs at 8×, groups of 4 at 16× and 32×). ‡ TaSQ's rates "
+          "C4 BPB, WikiText-103 perplexity (64 windows of 1024 tokens) and PG-19 perplexity (16 books, 8192 "
+          "tokens each), and RULER. At initialization: closed-form init, no training (no RULER run). Bold: best "
+          "compressed method per column within each ratio. TPQ is at the configuration above (pairs at 8×, groups of 4 at 16× and 32×). ‡ TaSQ's rates "
           "are 8.0×, 15.9× and 31.5×; its 8× and 32× settings are not from its paper.", "",
           render(main_t[0], main_t[1], "md", main_t[2]), "",
           "## Ablations", "",

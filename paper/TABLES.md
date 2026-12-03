@@ -29,17 +29,32 @@ Ratio is relative to the 16-bit K/V cache, per token per layer. Codebooks are st
 
 ## Main results
 
-At initialization: closed-form init, no training (no RULER run). Bold: best compressed method per column. TPQ is at the configuration above (pairs at 8×, groups of 4 at 16× and 32×). ‡ TaSQ's rates are 8.0×, 15.9× and 31.5×; its 8× and 32× settings are not from its paper.
+C4 BPB, WikiText-103 perplexity (64 windows of 1024 tokens) and PG-19 perplexity (16 books, 8192 tokens each), and RULER. At initialization: closed-form init, no training (no RULER run). Bold: best compressed method per column within each ratio. TPQ is at the configuration above (pairs at 8×, groups of 4 at 16× and 32×). ‡ TaSQ's rates are 8.0×, 15.9× and 31.5×; its 8× and 32× settings are not from its paper.
 
-|  | Method | 8× BPB ↓ | 8× RULER ↑ | 16× BPB ↓ | 16× RULER ↑ | 32× BPB ↓ | 32× RULER ↑ |
-|---|---|---|---|---|---|---|---|
-| 16-bit model |  | 0.937 | 0.750 | 0.937 | 0.750 | 0.937 | 0.750 |
-| Training-free | Post-hoc PQ | 1.010 | 0.368 | 1.382 | 0.006 | 1.929 | 0.003 |
-|  | TaSQ‡ | 0.970 | 0.579 | 1.130 | 0.119 | 1.605 | 0.000 |
-| At initialization | FSQ | 0.955 | -- | 1.422 | -- | 1.923 | -- |
-|  | TPQ | 0.940 | -- | 1.001 | -- | 1.535 | -- |
-| Trained | FSQ | 0.941 | 0.642 | 1.011 | 0.365 | 1.162 | 0.144 |
-|  | TPQ | **0.930** | **0.697** | **0.955** | **0.536** | **1.018** | **0.298** |
+|  | Method | C4 BPB ↓ | WikiText ppl ↓ | PG-19 ppl ↓ | RULER ↑ |
+|---|---|---|---|---|---|
+| 16-bit model |  | 0.937 | 14.6 | 21.1 | 0.750 |
+| *8× compression* | | | | | |
+| Training-free | Post-hoc PQ | 1.010 | 19.2 | 28.4 | 0.368 |
+|  | TaSQ‡ | 0.970 | 16.8 | 24.2 | 0.579 |
+| At initialization | FSQ | 0.955 | 15.9 | 25.1 | -- |
+|  | TPQ | 0.940 | **15.0** | **24.1** | -- |
+| Trained | FSQ | 0.941 | 15.8 | 25.5 | 0.642 |
+|  | TPQ | **0.930** | 15.2 | 24.9 | **0.697** |
+| *16× compression* | | | | | |
+| Training-free | Post-hoc PQ | 1.382 | 82.5 | 104.9 | 0.006 |
+|  | TaSQ‡ | 1.130 | 31.7 | 46.8 | 0.119 |
+| At initialization | FSQ | 1.422 | 90.5 | 161.9 | -- |
+|  | TPQ | 1.001 | 19.1 | 32.6 | -- |
+| Trained | FSQ | 1.011 | 22.6 | 42.4 | 0.365 |
+|  | TPQ | **0.955** | **16.8** | **27.3** | **0.536** |
+| *32× compression* | | | | | |
+| Training-free | Post-hoc PQ | 1.929 | 591.4 | 493.8 | 0.003 |
+|  | TaSQ‡ | 1.605 | 203.4 | 246.8 | 0.000 |
+| At initialization | FSQ | 1.923 | 552.2 | 563.8 | -- |
+|  | TPQ | 1.535 | 149.2 | 220.8 | -- |
+| Trained | FSQ | 1.162 | 46.7 | 77.2 | 0.144 |
+|  | TPQ | **1.018** | **23.1** | **45.2** | **0.298** |
 
 ## Ablations
 

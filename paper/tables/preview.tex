@@ -19,8 +19,11 @@ and are not counted per token.}
 \begin{table}[t]
 \centering\small
 \input{main}
-\caption{Main results on Qwen3-0.6B-Base. BPB: bits per byte on held-out C4. RULER: mean over 13 tasks at 8K tokens.
-At initialization: closed-form initialization, no training (no RULER run). Bold: best compressed method per column.
+\caption{Main results on Qwen3-0.6B-Base. BPB: bits per byte on held-out C4 (128 windows of 1K tokens).
+Perplexity on WikiText-103 (64 windows of 1K tokens) and PG-19 (16 books, 8K tokens each); the bottleneck is
+trained on C4, so these two are out of domain. RULER: mean over 13 tasks at 8K tokens.
+At initialization: closed-form initialization, no training (no RULER run). Bold: best compressed method per
+column within each ratio.
 Configurations as in Table~\ref{tab:setup}.
 $^\ddagger$TaSQ's rates are 8.0$\times$, 15.9$\times$ and 31.5$\times$; its 8$\times$ and 32$\times$ settings are not from its paper.}
 \label{tab:main}

@@ -269,6 +269,86 @@ GPTQ). Then:
 
 Expect the most at 32×.
 
+**F11. Parameter- and compute-matched TPQ vs FSQ.** At 16× and 32×, TPQ (ds=4) has twice FSQ's
+latent width (1024 vs 512 at 16×), so its encoder + decoder have ~2× the parameters
+(3.1M vs 1.6M per layer; 88M vs 44M total; the original k_proj + v_proj are 59M) and ~2× the
+per-token decode FLOPs. In a deployment that stores codes, K must be decoded per cached token per
+step (k_norm and RoPE sit after the decoder, so it can't be absorbed); V can be absorbed into
+o_proj. F1 (FSQ widened to TPQ's width) shows extra width doesn't help FSQ, but not that TPQ wins
+without it. TPQ at ds=2 (C=256, 4 bits/dim, same as FSQ) has exactly FSQ's widths, so it matches
+parameters and decode compute. At 8× this already exists and TPQ wins (F2: `vq_r8_ds2`, BPB 0.931
+vs 0.941, RULER 0.697 vs 0.642). At 16× only the 3M-token select run exists (`sel_vq_r16_ds2`,
+1.021, not comparable to FSQ's 15M).
+
+| run | spec |
+|---|---|
+| `vq_r16_ds2_t1.5e+07_s0` | 16×, ds=2, C=256, m=256, G=512 (= FSQ 16× width) |
+| `vq_r32_ds2_t1.5e+07_s0` | 32×, ds=2, C=256, m=128, G=256 (= FSQ 32× width) |
+
+Each run is train + eval (~35 min), then RULER (~1.5–2.5 h), so about 5 GPU-hours in total. Rule:
+paired CIs vs `fsq_r{16,32}` at the same width, using the main grid's rule (BPB CI below 0, RULER
+not lower).
+- TPQ wins at both → the advantage holds at equal parameters and decode compute. Report ds=2 next
+  to ds=4 as the cost/quality trade-off.
+- Tie or loss → part of TPQ's gain at 16–32× is bought with 2× width. Report ds=4's parameter and
+  decode-compute cost alongside its gain.
+
+Both runs are covered by the existing code (`kvb_train.py --quant vq --ratio R --ds 2`); no
+submit stage yet. **16× submitted 2026-12-02** (jobs 31415147 / 31415148); 32× not run.
+
+**F12. Group size at fixed latent width and bits per number (16×).** F6's sweep mixed axes: at 256
+codewords, group size also sets the width. Hold width = 1024 and 2 bits per number; grow codewords with
+the group: groups of 1 (C=4), 2 (C=16), 4 (C=256, main grid), 6 (C=4096, F6). Groups of 1 is a learned
+4-level scalar quantizer; compare with F1's FSQ at 4 levels and the same width (evenly spaced levels).
+Runs `vq_r16_ds1_C4_t1.5e+07_s0`, `vq_r16_ds2_C16_t1.5e+07_s0` (submitted 2026-12-02: train
+31416651 / 31416649, RULER 31416687 / 31416650). Report paired CIs against groups of 4.
+
+*Run-to-question map for the group-size and codebook runs.* The byte budget is the only thing all TPQ
+runs share. Within it, group size, codewords per group and latent width (= groups × group size) trade
+off. Each question fixes two of them, so each run answers exactly one question.
+
+| Run (`_t1.5e+07_s0`) | Ratio | Group | Codewords | Latent | Bits / number | Params | Question | Status |
+|---|---|---|---|---|---|---|---|---|
+| `vq_r16_ds1_C4` | 16× | 1 | 4 | 1024 | 2 | 88M | Q1 | running |
+| `vq_r16_ds2_C16` | 16× | 2 | 16 | 1024 | 2 | 88M | Q1 | running |
+| `vq_r16_ds4` (+ seed 1) | 16× | 4 | 256 | 1024 | 2 | 88M | Q1 (main-grid 16× TPQ) | done |
+| `vq_r16_ds6_C4096` | 16× | 6 | 4,096 | 1020 | 2 | 88M | Q1 (F6) | done |
+| `vq_r8_ds2` | 8× | 2 | 256 | 1024 | 4 | 88M | Q2 (F2) | done |
+| `vq_r8_ds4` | 8× | 4 | 256 | 2048 | 2 | 176M | Q2 (main grid) | done |
+| `vq_r16_ds2` | 16× | 2 | 256 | 512 | 4 | 44M | Q3 (F11) | running |
+| `fsq_r16` | 16× | (1) | 16 levels | 512 | 4 | 44M | Q3 comparison point | done |
+| `vq_r16_ds4_frozen` | 16× | 4 | 256 | 1024 | 2 | 88M | Q4 (F4) | done |
+
+- **Q1. Do larger groups help at fixed latent width (1024) and 2 bits per number?** Codewords grow with
+  the group (bits per group = 2 × group size). Groups of 1 vs F1's 4-level FSQ isolates learned vs evenly
+  spaced levels.
+- **Q2. Why did groups of 4 lose at 8×?** 256 codewords fixed; group size sets the width (1024 vs 2048).
+- **Q3. Is TPQ's advantage over FSQ just width and parameters?** Pairs with 256 codewords match FSQ's
+  width, bits per number, parameters and decoder compute (8×: `vq_r8_ds2` vs `fsq_r8`, done).
+- **Q4. Does the codebook need to be learned?** Frozen k-means codebook vs learned.
+
+**F13. Same TPQ config, parameters matched to FSQ by low-rank encoder/decoder (not yet run).** F11
+matches FSQ's parameters by changing TPQ's config (pairs, width 512), which also changes the quantizer.
+This keeps the main-grid config (16×, groups of 4, 256 codewords, latent width 1024) and factorizes the
+linear maps instead: enc = B_e A_e (1024 → r → 1024), dec = B_d A_d (1024 → r → 2048). Per layer, FSQ
+16× has 1024·512 + 512·2048 = 1.57M weights; TPQ full rank has 3.15M. Options:
+
+| variant | encoder | decoder | params / layer | matches |
+|---|---|---|---|---|
+| A: low-rank decoder only | full (1.05M) | rank 171 | 1.57M | parameters |
+| B: both low rank, same r | rank 307 | rank 307 | 1.57M | parameters |
+| C: low-rank decoder only | full (1.05M) | rank 341 | 2.10M | per-token decode FLOPs (1024 → r → 2048 vs FSQ's 512 → 2048) |
+
+Caveat: every parameter-matched rank is below 512, so TPQ's decoded K/V lives in a smaller subspace
+than FSQ's (rank ≤ 512). That handicaps TPQ, so a win here is strong evidence; a loss is ambiguous
+between "TPQ needs the parameters" and "this factorization is a poor way to cut them". Run C alongside
+A or B to separate parameter count from decode compute.
+
+Code needed: a rank option in `KVBottleneck` (two Linear layers per map), init by truncated SVD of the
+closed-form encoder / least-squares decoder, and a spec field for the rank. ~35 min train + ~2 h RULER
+per variant. Compare with paired CIs against `fsq_r16` (same rule as the main grid), full-rank
+`vq_r16_ds4`, and F11's `vq_r16_ds2`.
+
 ## F7: published training-free baseline (TaSQ)
 
 F5 compares against our own minimal post-hoc product VQ. F7 compares against the strongest
