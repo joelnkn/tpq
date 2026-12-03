@@ -20,7 +20,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-from .kmeans import batched_kmeans
+from .kmeans import _kmeanspp, batched_kmeans
 
 _BYPASS = [False]
 
@@ -56,9 +56,15 @@ def make_spec(model, quant: str, ratio: float, L: int = 16, C: int = 256, ds: in
         assert G == int(G), f"{bits} bits not divisible by log2(L={L})"
         return dict(quant="fsq", ratio=ratio, bits=int(bits), G=int(G), L=L)
     if quant == "vq":
-        m = bits / math.log2(C)
-        assert m == int(m), f"{bits} bits not divisible by log2(C={C})"
-        return dict(quant="vq", ratio=ratio, bits=int(bits), G=int(m) * ds, m=int(m), ds=ds, C=C)
+        # m = floor(budget / bits per chunk). When log2(C) does not divide the budget (e.g. C=4096 at
+        # 2048 bits) the run is slightly under budget (PLAN.md F6); bits_used / ratio_actual record it.
+        b = math.log2(C)
+        assert b == int(b), f"C={C} must be a power of two"
+        m = int(bits // b)
+        used = int(m * b)
+        assert (bits - used) / bits < 0.01, f"C={C}: {used}/{bits:g} bits is >1% under budget"
+        return dict(quant="vq", ratio=ratio, bits=int(bits), G=m * ds, m=m, ds=ds, C=C,
+                    bits_used=used, ratio_actual=fp16_bytes(model) * 8 / used)
     if quant == "pq":  # post-hoc baseline: product VQ directly on the model's own [k; v], nothing trained
         m = bits / math.log2(C)
         dm = dims(model)
@@ -104,6 +110,8 @@ class ProductVQ(nn.Module):
                  beta: float = 0.25, assign_chunk: int = 2048):
         super().__init__()
         self.m, self.ds, self.C, self.G = m, ds, C, m * ds
+        if m * C * assign_chunk > 2 ** 28:     # keep the (m, chunk, C) distance tensor <= 1 GB (large C)
+            assign_chunk = max(1, 2 ** 28 // (m * C))
         self.decay, self.dead_frac, self.beta, self.assign_chunk = decay, dead_frac, beta, assign_chunk
         self.register_buffer("codebook", torch.zeros(m, C, ds))
         self.register_buffer("ema_n", torch.ones(m, C))
@@ -131,12 +139,20 @@ class ProductVQ(nn.Module):
                   max_elems: int = 2 ** 28):
         x = self._split(u.float())
         g = torch.Generator(device=x.device).manual_seed(seed)
+        big = self.C > 1024                                       # F6 (C=4096); C<=1024 runs are unchanged
+        if big:
+            max_points = max(max_points, 8 * self.C)
         if x.shape[1] > max_points:
             x = x[:, torch.randperm(x.shape[1], device=x.device, generator=g)[:max_points]]
         x = x.contiguous()
         grp = max(1, max_elems // (x.shape[1] * self.C))         # k-means holds (grp, P, C) tensors
-        c = torch.cat([batched_kmeans(x[i:i + grp], self.C, n_iter=n_iter, init="kmeans++")[1]
-                       for i in range(0, self.m, grp)])
+        if big:  # k-means++ is sequential in C: seed all m chunk groups in one batched pass, then Lloyd per group
+            seeds = _kmeanspp(x, self.C)
+            c = torch.cat([batched_kmeans(x[i:i + grp], self.C, n_iter=n_iter, init=seeds[i:i + grp])[1]
+                           for i in range(0, self.m, grp)])
+        else:
+            c = torch.cat([batched_kmeans(x[i:i + grp], self.C, n_iter=n_iter, init="kmeans++")[1]
+                           for i in range(0, self.m, grp)])
         self.codebook.copy_(c)
         idx = self._assign(x)
         cnt = torch.zeros(self.m, self.C, device=x.device).scatter_add_(1, idx, torch.ones_like(x[..., 0]))

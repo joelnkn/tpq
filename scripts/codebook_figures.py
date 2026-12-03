@@ -182,7 +182,61 @@ def motivation(layer=2, unused="cross", name="motivation"):
     save(fig, name)
 
 
+def motivation_real(layer=2, unused="faint", name="motivation-real"):
+    """Real-quantizer version: each trained model on its own latent, with its own quantization points.
+    FSQ (L=16): its first two latent coordinates, bounded, in level units; rounding to integers gives the code, so the
+    16x16 = 256 cells (8 bits) are the unit squares around the integers -8..7. The panel shows FSQ's whole value range.
+    TPQ (pairs): its first 2-dim sub-vector and that sub-vector's 256 codewords (8 bits). Different encoders, so the two
+    panels show different points; both are layer `layer` of the 8x runs on the same held-out tokens."""
+    D = torch.load(DATA, map_location="cpu", weights_only=False)
+    faint = (P.NOTE, 0.12, 1.4)
+    fig, axes = plt.subplots(1, 2, figsize=(5.2, 2.4))
+
+    # FSQ: real grid
+    z = sub(D["runs"]["fsq_r8_t1.5e+07_s0"]["trained"][layer]["latent"], 2)
+    q = np.round(z).astype(int)
+    used_c = np.unique(q, axis=0)
+    lim = (np.array([-8.5, -8.5]), np.array([7.5, 7.5]))
+    panel(axes[0], z, lim=lim, pt=faint)
+    pad = 0.08 * 16
+    axes[0].set_xlim(-8.5 - pad * 0.1, 7.5 + pad * 0.1)
+    axes[0].set_ylim(-8.5 - pad * 0.1, 7.5 + pad * 0.1)
+    for g in np.arange(-8.5, 8.0, 1.0):
+        axes[0].axvline(g, color=CW, lw=0.4, alpha=0.45)
+        axes[0].axhline(g, color=CW, lw=0.4, alpha=0.45)
+    axes[0].scatter(used_c[:, 0], used_c[:, 1], s=7, marker=P.MARKER["tpq"], c=CW, lw=0, zorder=3)
+    allc = np.stack(np.meshgrid(np.arange(-8, 8), np.arange(-8, 8), indexing="ij"), -1).reshape(-1, 2)
+    empty = allc[~(allc[:, None] == used_c[None]).all(-1).any(1)]
+    unused_marks(axes[0], empty.astype(float), unused, CW)
+    for ax in axes:  # matched square boxes (FSQ's grid has equal units; TPQ's box is square for symmetry)
+        ax.set_box_aspect(1)
+
+    # TPQ: real codebook
+    d = D["runs"]["vq_r8_ds2_t1.5e+07_s0"]["trained"][layer]
+    pts, cws = sub(d["latent"], 2), d["codebook"][SUB].float().numpy()
+    panel(axes[1], pts, cws, regions=True, pt=faint, unused=unused)
+    used = len(np.unique(((pts[:, None] - cws[None]) ** 2).sum(-1).argmin(1)))
+
+    axes[0].set_title(f"FSQ (trained)\n{len(used_c)}/256 cells used", fontsize=8)
+    axes[1].set_title(f"TPQ (trained)\n{used}/256 codewords used", fontsize=8)
+    fig.tight_layout(rect=(0, 0.27, 1, 1))
+    caption = (
+        f"Draft caption (crop below the line). Each trained model at 8× compression, layer {layer} of Qwen3-0.6B-Base, "
+        f"{len(pts):,} held-out C4 tokens, before rounding. Left: FSQ's first two latent coordinates. Each coordinate "
+        "is rounded to one of 16 levels, so the pair has 256 cells (8 bits); the panel shows FSQ's full value range. "
+        "Right: TPQ's first 2-dim sub-vector and its 256 codewords (8 bits). The two models have different encoders, so "
+        "the points differ. Dots mark used cells and codewords; "
+        + {"none": "unused ones are not drawn; ", "faint": "faint dots mark unused ones; ",
+           "cross": "× marks unused ones; "}[unused] +
+        "lines show each cell's or codeword's region.")
+    fig.add_artist(plt.Line2D([0.02, 0.98], [0.245, 0.245], color=P.GRID, lw=0.8, ls=(0, (3, 3))))
+    import textwrap
+    fig.text(0.02, 0.22, textwrap.fill(caption, 112), ha="left", va="top", fontsize=6.5, color=P.MUTED)
+    save(fig, name)
+
+
 if __name__ == "__main__":
     main()
     for mode in ("none", "faint", "cross"):  # three treatments of unused cells / codewords, kept as options
         motivation(unused=mode, name=f"motivation_unused-{mode}")
+        motivation_real(unused=mode, name=f"motivation-real_unused-{mode}")

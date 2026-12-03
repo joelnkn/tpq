@@ -5,16 +5,15 @@
 \cmidrule(lr){3-4} \cmidrule(lr){5-6} \cmidrule(lr){7-8}
  & Method & BPB $\downarrow$ & RULER $\uparrow$ & BPB $\downarrow$ & RULER $\uparrow$ & BPB $\downarrow$ & RULER $\uparrow$ \\
 \midrule
-\multicolumn{2}{l}{16-bit model} & 0.937 & 0.750 & 0.937 & 0.750 & 0.937 & 0.750 \\
+16-bit model &  & 0.937 & 0.750 & 0.937 & 0.750 & 0.937 & 0.750 \\
 \midrule
 Training-free & Post-hoc PQ & 1.010 & 0.368 & 1.382 & 0.006 & 1.929 & 0.003 \\
  & TaSQ$^\ddagger$ & 0.970 & 0.579 & 1.130 & 0.119 & 1.605 & 0.000 \\
 \midrule
-At initialization & FSQ (16 levels) & 0.955 & -- & 1.422 & -- & 1.923 & -- \\
- & TPQ (groups of 4) & 0.979 & -- & 1.001 & -- & 1.535 & -- \\
+At initialization & FSQ & 0.955 & -- & 1.422 & -- & 1.923 & -- \\
+ & TPQ & 0.940 & -- & 1.001 & -- & 1.535 & -- \\
 \midrule
-Trained & FSQ (16 levels) & 0.941 & 0.642 & 1.011 & 0.365 & 1.162 & 0.144 \\
- & TPQ (groups of 4) & 0.954 & 0.571 & \textbf{0.955} & \textbf{0.536} & \textbf{1.018} & \textbf{0.298} \\
- & TPQ (pairs)$^\dagger$ & \textbf{0.930} & \textbf{0.697} & -- & -- & -- & -- \\
+Trained & FSQ & 0.941 & 0.642 & 1.011 & 0.365 & 1.162 & 0.144 \\
+ & TPQ & \textbf{0.930} & \textbf{0.697} & \textbf{0.955} & \textbf{0.536} & \textbf{1.018} & \textbf{0.298} \\
 \bottomrule
 \end{tabular}
