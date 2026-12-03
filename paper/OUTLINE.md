@@ -23,7 +23,7 @@ Figures and tables use the colors in `paper/palette.tex` (Python: `scripts/palet
      TaSQ, the strongest published training-free KV vector quantizer: BPB 1.130, RULER 0.119 at 15.9×.
   4. **The result replicates on a second seed** (16×).
 
-## 2. Method
+## 2. Method (full draft: `paper/METHOD.md`)
 
 - The KV bottleneck: encoder → quantizer → decoder in place of the K/V projections; one code per token per layer; backbone frozen.
 - The two quantizers: FSQ (levels per number) and TPQ (sub-vectors, 256 codewords each; product quantization).

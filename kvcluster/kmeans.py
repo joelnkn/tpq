@@ -8,8 +8,11 @@ from __future__ import annotations
 import torch
 
 
-def _init_centroids(x: torch.Tensor, k: int, init: str, generator=None) -> torch.Tensor:
+def _init_centroids(x: torch.Tensor, k: int, init, generator=None) -> torch.Tensor:
     n, p, f = x.shape
+    if isinstance(init, torch.Tensor):  # explicit (N, k, F) starting centroids
+        assert init.shape == (n, k, f), (tuple(init.shape), (n, k, f))
+        return init.to(x).clone()
     if init == "uniform":
         # evenly spaced along the sequence axis -- a cheap, deterministic init that
         # exploits the temporal locality of keys

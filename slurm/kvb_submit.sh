@@ -9,6 +9,7 @@
 #   slurm/kvb_submit.sh followup          # PLAN.md follow-ups: 6 training jobs, then RULER for each
 #   slurm/kvb_submit.sh posthoc           # F5 baseline: k-means PQ on the unmodified model's [k;v], 3 ratios
 #   slurm/kvb_submit.sh tasq              # F7: TaSQ (published training-free VQ), 4 configs, then RULER each
+#   slurm/kvb_submit.sh f6                # F6: VQ 16x, ds=6, C=4096 (0.4% under budget), then RULER
 #   slurm/kvb_submit.sh ruler <ckpt|fp16> # one RULER job
 #
 # Extra sbatch flags via SB, e.g.  SB="--gres=gpu:h200:1" slurm/kvb_submit.sh main 2
@@ -100,6 +101,13 @@ tasq)  # PLAN.md F7: TaSQ calibrated on C4, no fp16 window; g8b8 ~16x, g8b10 = p
         rid=$(sub kvb-ruler-$name 6:00:00 "${dep[@]}" -- python scripts/kvb_ruler.py --tasq "$POOL/$name/tasq.pt")
         echo "$name: calibrate+eval $id, ruler $rid"
     done
+    ;;
+f6)  # PLAN.md F6: bigger chunks at fixed width (~1024) and 2 bits/dim: ds=6, C=4096, m=170 (2040/2048 bits)
+    name="vq_r16_ds6_C4096_t1.5e+07_s0"
+    id=$(sub kvb-$name 5:00:00 -- python scripts/kvb_train.py --quant vq --ratio 16 --ds 6 --C 4096 --name "$name")
+    dep=(); if [ "$id" != DRY ]; then dep=(--dependency=afterok:$id); fi
+    rid=$(sub kvb-ruler-$name 6:00:00 "${dep[@]}" -- python scripts/kvb_ruler.py --ckpt "$POOL/$name/bottleneck.pt")
+    echo "$name: train $id, ruler $rid"
     ;;
 ruler)
     T=${2:?"usage: ruler <ckpt path | fp16>"}

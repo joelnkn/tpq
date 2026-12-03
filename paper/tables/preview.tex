@@ -9,8 +9,10 @@
 \centering\small
 \input{setup}
 \caption{Configurations at equal storage. Ratio is relative to the 16-bit K/V cache, per token per layer.
-Each method is shown at the settings we trained; FSQ's best setting is 16 levels, TPQ's is groups of 4,
-so at equal bits TPQ's latent is twice as wide. Codebooks are stored once, in 16-bit, and are not counted per token.}
+TPQ's group size was chosen from the ablations (Table~\ref{tab:ablations}): the latent should be no wider than
+the layer input (1024), which gives pairs at 8$\times$ and groups of 4 at 16$\times$ and 32$\times$.
+FSQ uses 16 levels throughout (4 levels at TPQ's width is worse). Codebooks are stored once, in 16-bit,
+and are not counted per token.}
 \label{tab:setup}
 \end{table}
 
@@ -19,7 +21,7 @@ so at equal bits TPQ's latent is twice as wide. Codebooks are stored once, in 16
 \input{main}
 \caption{Main results on Qwen3-0.6B-Base. BPB: bits per byte on held-out C4. RULER: mean over 13 tasks at 8K tokens.
 At initialization: closed-form initialization, no training (no RULER run). Bold: best compressed method per column.
-$^\dagger$Pairs at 8$\times$ was chosen after the pre-registered setting (groups of 4) lost there.
+Configurations as in Table~\ref{tab:setup}.
 $^\ddagger$TaSQ's rates are 8.0$\times$, 15.9$\times$ and 31.5$\times$; its 8$\times$ and 32$\times$ settings are not from its paper.}
 \label{tab:main}
 \end{table}
@@ -27,8 +29,10 @@ $^\ddagger$TaSQ's rates are 8.0$\times$, 15.9$\times$ and 31.5$\times$; its 8$\t
 \begin{table}[t]
 \centering\small
 \input{ablations}
-\caption{What explains the gap at 16$\times$. Differences from trained FSQ (16 levels), with paired 95\%
-bootstrap intervals over evaluation items. The second-seed row compares TPQ and FSQ, both trained with seed 1.}
+\caption{Ablations, as paired differences with 95\% bootstrap intervals over evaluation items.
+Top: quantizer, versus trained FSQ (16 levels) at 16$\times$; the second-seed row compares TPQ and FSQ,
+both trained with seed 1. Bottom: TPQ design, versus the reported TPQ configuration. The pre-registered
+setting (groups of 4 at 8$\times$, a 2048-wide latent) is the first row of the bottom panel.}
 \label{tab:ablations}
 \end{table}
 

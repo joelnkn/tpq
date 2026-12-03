@@ -238,6 +238,37 @@ Compare against VQ ds=2 (C=16 at 16×, if run) and ds=4 (paired CIs). ds=8 / C=6
 trend continues (needs a shared codebook or residual VQ for memory). Code change: `make_spec`
 (`kvcluster/kvb.py`) must accept a non-dividing budget (floor m) and report the bytes used.
 
+**F10. How far does a closed-form (untrained) bottleneck go?** F7–F9 suggest the main advantage
+over TaSQ is structural: quantizing the layer input x (1024 dims) instead of [k; v] (2048 dims,
+rank ≤ 1024) gives 2 bits per number instead of 1. The untrained bottleneck (PCA whitening,
+k-means, least-squares decoder) already beats TaSQ at 16× (C4 BPB 1.004 vs 1.130). With an fp16
+sink it reaches 0.975, against 0.955 for trained VQ. Steps, all eval-time on calibration data
+(no gradient training):
+1. closed-form VQ + fp16 sink, at 8×, 16× and 32×, with RULER (needs a mask-aware sink for
+   left-padded batches);
+2. TaSQ's ideas moved to x space (below);
+3. if (1)–(2) come close to trained, the paper's claim shifts: the structure does most of the work,
+   and training adds little.
+
+At 32× (untrained VQ 1.535 vs trained 1.018; TaSQ g16b8 1.605) the latent is narrower than x
+(G = 512), so PCA throws away half the directions. That's where an importance-aware choice of
+directions should matter most.
+
+*TaSQ's tricks in x space.* Error in x reaches the loss only through k = W_k x and v = W_v x. So
+"which error matters" becomes a 1024×1024 metric A per layer instead of per-channel weights.
+Options: A = W_k^T M W_k (TaSQ's query statistic, full matrix; linearized through k_norm) plus a V
+term; or the Fisher A = E[g g^T] with g = W_k^T dL/dk + W_v^T dL/dv (one backward pass, as in
+GPTQ). Then:
+- importance-aware PCA: pick and scale latent directions by variance under A rather than plain
+  variance (reverse water-filling), so bits go where errors cost;
+- weighted k-means: weight tokens by importance. The sink should get a large weight and its own
+  codewords;
+- the decoder stays least-squares;
+- per-token scale: probably little use, since x is already RMS-normalized per token;
+- channel grouping: moot after PCA (coordinates are decorrelated).
+
+Expect the most at 32×.
+
 ## F7: published training-free baseline (TaSQ)
 
 F5 compares against our own minimal post-hoc product VQ. F7 compares against the strongest
@@ -397,10 +428,37 @@ Takeaways:
 - Most of what training buys at the K side is getting the sink key right.
 - An fp16 sink token (as KIVI/StreamingLLM-style methods keep) or TaSQ-style per-token scale might
   give an untrained or FSQ bottleneck much of that for free. Untested.
-- FSQ still leaves 84% of its attention-weighted logit error on the sink, which may be part of why
-  it trails VQ at 16×.
+- FSQ still leaves 84% of its attention-weighted logit error on the sink. F9 shows this is *not*
+  why trained FSQ trails VQ at 16×: giving it an exact sink changes almost nothing.
 - The sink's *relative* V error is large for FSQ (17×) and PQ (10×), but its ‖v‖ is tiny, so the
   absolute V error there is small and matters little.
+
+## F9: keep the sink token in fp16 (eval-time only)
+
+Follows from F8. Position 0's keys and values come from the original k_proj/v_proj; every other
+token goes through the bottleneck. No retraining. The cost is one fp16 token per sequence
+(16× → 15.8× at 1024 tokens). `scripts/sink_fp16_eval.py` → `results/kvb/sink_fp16.json`. C4 BPB,
+paired 95% CI over 128 windows:
+
+| | without | with fp16 sink | Δ |
+|---|---|---|---|
+| FSQ 16× init (untrained) | 1.422 | **1.058** | −0.365 [−0.375, −0.355] |
+| VQ 16× init (untrained) | 1.004 | 0.975 | −0.029 [−0.030, −0.027] |
+| FSQ 8× trained | 0.941 | 0.938 | −0.003 [−0.004, −0.003] |
+| FSQ 16× trained | 1.011 | 1.010 | −0.001 [−0.002, +0.000] |
+| FSQ 32× trained | 1.162 | 1.170 | +0.009 [+0.006, +0.012] |
+| VQ 16× trained | 0.955 | 0.957 | +0.002 [+0.001, +0.002] |
+
+- **An exact sink recovers 89% of FSQ's training gain with no training** (1.422 → 1.058, vs 1.011
+  trained). wikitext and PG-19 agree (ppl 90.5 → 28.0 and 162 → 47).
+- **Trained models have already learned the sink.** Swapping in the exact one does nothing at 8–16×
+  and slightly hurts at 32×, presumably because the rest of the trained bottleneck compensates for
+  its own sink.
+- **The FSQ–VQ gap after training is not about the sink** (16×: 1.010 vs 0.957 with exact sinks).
+- RULER not run: lm-eval left-pads batches, so the first real token isn't at index 0 (needs the
+  attention mask).
+- Open: train with the sink kept in fp16 from the start. That frees the bottleneck to spend all of its
+  capacity on other tokens, and might help most at 32×.
 
 ## Caveats
 
@@ -417,6 +475,7 @@ Takeaways:
 - `scripts/kvb_ruler.py`: RULER for a checkpoint (or fp16) via lm-eval.
 - `kvcluster/tasq.py`, `scripts/tasq_bench.py`, `scripts/tasq_smoke.py`: the F7 TaSQ port, its runner, and its CPU test.
 - `scripts/kv_error_dump.py`, `scripts/kv_error_figures.py`: F8 error analysis (GPU dump, CPU figures).
+- `scripts/sink_fp16_eval.py`: F9 fp16-sink eval.
 - `scripts/kvb_report.py`: every comparison above, with paired CIs and the outcome of each rule → `results/kvb/SUMMARY.md`. Rerun it after results land.
 - `scripts/kvb_smoke.py`: CPU test with a tiny random Qwen3.
 - `slurm/kvb_*.sh`: submit helpers for each stage.
