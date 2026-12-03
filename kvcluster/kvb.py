@@ -88,13 +88,14 @@ class FSQ(nn.Module):
         self.width = L // 2
         self.aux = None
         self.usage = None
+        self.track_usage = True
         # init scale: pre-tanh std such that 1 std lands at a third of the range (paper's init)
         self.init_std = math.atanh(1 / 3)
 
     def forward(self, u):
         z = torch.tanh(u + self.shift) * self.half - self.offset
         q = z + (z.round() - z).detach()
-        if not self.training:
+        if not self.training and self.track_usage:
             with torch.no_grad():  # fraction of the L levels in use, averaged over coordinates
                 lv = (q.detach().reshape(-1, self.G) + self.L // 2).long().clamp(0, self.L - 1)
                 hit = torch.zeros(self.G, self.L, device=u.device).scatter_(1, lv.T, 1.0)
@@ -119,6 +120,7 @@ class ProductVQ(nn.Module):
         self.aux = None
         self.usage = None
         self.init_std = 1.0
+        self.track_usage = True
         self.frozen = False                    # True: keep the k-means init codebook (no EMA, no restarts)
 
     def _split(self, u):                       # (..., m*ds) -> (m, N, ds)
@@ -182,9 +184,10 @@ class ProductVQ(nn.Module):
         x = self._split(u)
         idx = self._assign(x)
         q = torch.gather(self.codebook, 1, idx.unsqueeze(-1).expand(-1, -1, self.ds))
-        with torch.no_grad():
-            used = torch.zeros(self.m, self.C, device=u.device).scatter_(1, idx, 1.0)
-            self.usage = used.mean().item()
+        if self.track_usage:
+            with torch.no_grad():
+                used = torch.zeros(self.m, self.C, device=u.device).scatter_(1, idx, 1.0)
+                self.usage = used.mean().item()
         if self.training and torch.is_grad_enabled():
             self.aux = self.beta * F.mse_loss(x, q.detach())
             if not self.frozen:
