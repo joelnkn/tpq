@@ -1,0 +1,98 @@
+% Related Work
+% Citations use natbib (\citet and \citep), as in the NeurIPS style.
+% Bib entries are in related_work.bib.
+
+\section{Related Work}
+\label{sec:related}
+
+\paragraph{Reducing the KV cache.}
+The KV cache can be made smaller along three axes.
+Architectural changes reduce the number of cached heads, as in multi-query
+attention (MQA)
+\citep{shazeer2019mqa} and grouped-query attention (GQA) \citep{ainslie2023gqa}. Token eviction keeps only a
+subset of cached positions, chosen by attention weight or recency
+\citep{zhang2023h2o,xiao2024streamingllm,li2024snapkv}. Quantization and low-rank methods keep every token but store fewer bits for each one.
+Trained Product Quantization (TPQ) belongs to the third group and is
+complementary to the first two. It compresses each token's cache entry and
+makes no change to which tokens or heads are kept.
+
+\paragraph{Scalar quantization of the KV cache.}
+Most KV quantization methods are scalar, meaning they round each coordinate
+independently. KIVI \citep{liu2024kivi} quantizes keys per channel (sharing
+quantization statistics along each feature dimension) and values per token
+(sharing statistics within each token's vector), and reaches 2 bits per
+coordinate without tuning. KVQuant \citep{hooper2024kvquant} adds pre-RoPE
+key quantization (quantizing keys before the rotary position embedding, or
+RoPE, rotates them by a position-dependent angle), non-uniform quantization levels, and dense-and-sparse
+handling of outliers (storing the few largest values separately at full
+precision). At 2 bits per coordinate these methods give $8\times$ compression
+against FP16. Going further with scalar codes means
+fewer than 2 bits per coordinate, where quality falls off sharply. Our
+$16\times$ and $32\times$ settings sit in this regime.
+
+\paragraph{Shared low-dimensional KV representations.}
+A second line of work caches a lower-dimensional representation from which
+keys and values are reconstructed. Multi-head latent attention (MLA) in
+DeepSeek-V2 \citep{deepseekv2} caches one compressed latent vector per token
+that is shared by keys and values, but the model must be pretrained with it.
+MHA2MLA \citep{ji2025mha2mla} converts a pretrained multi-head attention
+(MHA) model to MLA, initializing the new projections with a joint SVD of the
+key and value weights and then fine-tuning.
+Palu \citep{chang2025palu} factors the existing key and value projections
+into low-rank form after training, caches
+the smaller intermediate state, and reconstructs keys and values on the fly.
+Transformer-FSQ \citep{szecsenyi2026transformerfsq} is the closest prior
+work. It caches a quantized code of each token's normalized residual state
+in place of its keys
+and values, using a learned finite scalar quantization (FSQ, which rounds each
+coordinate to one of a few fixed, evenly spaced levels) bottleneck
+\citep{mentzer2024fsq}. Our encoder, decoder, and training objective follow
+this design. The difference is the quantizer. FSQ rounds each latent
+coordinate to a fixed grid, while TPQ codes groups of coordinates jointly.
+
+\paragraph{Vector and product quantization.}
+Vector quantization (VQ) replaces a whole vector with the index of its
+nearest codeword (one entry in a learned table of representative vectors,
+called a codebook). Product quantization (PQ) \citep{jegou2011pq} splits a
+vector into subvectors and gives each its own small codebook, so $M$
+codebooks of $K$ entries represent $K^M$ distinct vectors at a storage cost
+of only $M \log_2 K$ bits. Additive quantization \citep{babenko2014aq}
+instead represents a vector as the sum of one codeword from each of several
+full-width codebooks. In learned models, the vector-quantized variational
+autoencoder (VQ-VAE) \citep{vandenoord2017vqvae} introduced the commitment
+loss (a penalty that pulls encoder outputs toward their assigned codewords)
+and exponential moving average (EMA) codebook updates (moving each codeword
+toward a running average of the vectors assigned to it) that we use. FSQ
+\citep{mentzer2024fsq} was proposed as a simpler alternative that avoids
+learning a codebook, at the cost of a fixed, uniform grid of codes.
+
+\paragraph{Vector quantization of the KV cache.}
+Several recent methods apply VQ directly to cached keys and values while
+keeping the language model frozen.
+Coupled Quantization (CQ) \citep{zhang2024cq} shows that key and value
+channels are strongly interdependent. Their joint entropy grows more slowly than the sum of
+their individual entropies, so CQ quantizes groups of channels together and
+reaches 1 bit per coordinate. CommVQ \citep{li2025commvq} encodes each key or
+value vector with additive quantization, using a lightweight learned encoder
+and a codebook trained by expectation-maximization. The codebook is designed to commute with RoPE, meaning
+that rotating and then decoding gives the same result as decoding and then
+rotating, so decoding folds into the attention computation. TaSQ
+\citep{cheong2026tasq} targets the 1-bit regime by reshaping the space that VQ
+operates in. It weights channels by statistics of the queries that will read
+them, normalizes across attention heads, and groups correlated channels
+together, using transforms that merge into the projection weights and
+codebooks. These methods quantize the model's own keys and values, whose
+geometry was never shaped for compression.
+
+\paragraph{Positioning.}
+TPQ combines the two directions above. Like Transformer-FSQ, it replaces the
+per-head keys and values with one shared latent per token per layer and
+trains the encoder and decoder against the language-modeling loss
+while the pretrained backbone stays frozen. Like
+CQ, CommVQ, and TaSQ, it quantizes groups of coordinates jointly rather than
+one at a time. Because the latent is learned, the encoder can shape the
+representation that the PQ codebooks must cover, rather than fitting
+codebooks to fixed key and value distributions. Our experiments isolate each
+ingredient. Trained FSQ tests training without joint coding. Direct KV-PQ (PQ
+codebooks fit to the base model's keys and values, with no training) and TaSQ
+test joint coding without training. TPQ uses both.
