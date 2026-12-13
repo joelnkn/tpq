@@ -1,0 +1,129 @@
+{
+ "meta": {
+  "device": "NVIDIA L40S",
+  "torch": "2.15.0+cu132",
+  "batch": 32,
+  "tokens": 2048,
+  "cached_tokens": 65536,
+  "nll": "C4 validation, 16 x 256 tokens after a 512-token prompt",
+  "started": "2026-12-10 17:36:43"
+ },
+ "methods": {
+  "fsq": {
+   "info": {
+    "method": "fsq-pool",
+    "weights": "trained (/home/suryar/orcd/pool/tinyml/kvb/fsq_r16_t1.5e+07_s0_repro/bottleneck.pt)",
+    "bottleneck_params": 44111872,
+    "fast_path": "bf16 matmuls",
+    "tokens_same_as_reference": "43/64",
+    "cache": "packed codes only; scores streamed from rebuilt key chunks, values pooled then decoded",
+    "real_vs_simulated_max_logit_diff": 1.15625,
+    "real_vs_simulated_logit_scale": 19.875,
+    "real_vs_simulated_top1_same": "34/34"
+   },
+   "nll": {
+    "prealloc": 3.169793990800077,
+    "codes": 3.169793990800077,
+    "codes-pool": 3.166712450282045
+   },
+   "nll_dense_minus_simulated": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "nll_streamed_minus_simulated": [
+    -0.003081540518032,
+    -0.007576452072674122,
+    0.0014312352660949654
+   ],
+   "ms": {
+    "key: latent": 6.295362021774054,
+    "key: + decoder (key half)": 13.456374872475863,
+    "key: + k_norm": 38.234209874644876,
+    "key: + RoPE": 61.83090806007385,
+    "value: decode (latent + value half)": 13.559772167354822,
+    "value: + weighted sum": 22.216747980564833,
+    "key: + scores (whole key path)": 66.19013217277825,
+    "value: pooled (whole value path)": 19.60854511708021,
+    "step: dense (rebuild + attention)": 150.28136712498963,
+    "step: streamed (scores + pooled values)": 89.89671804010868
+   }
+  },
+  "tpq": {
+   "info": {
+    "method": "tpq-pool",
+    "weights": "trained (/home/suryar/orcd/pool/tinyml/kvb/vq_r16_ds4_t1.5e+07_s0_repro/bottleneck.pt)",
+    "bottleneck_params": 88166400,
+    "fast_path": "fused search, bf16 matmuls",
+    "tokens_same_as_reference": "64/64",
+    "cache": "packed codes only; scores streamed from rebuilt key chunks, values pooled then decoded",
+    "real_vs_simulated_max_logit_diff": 1.78125,
+    "real_vs_simulated_logit_scale": 16.625,
+    "real_vs_simulated_top1_same": "32/34"
+   },
+   "nll": {
+    "prealloc": 2.9967556577660197,
+    "codes": 2.9967556577660197,
+    "codes-pool": 2.991718642926715
+   },
+   "nll_dense_minus_simulated": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "nll_streamed_minus_simulated": [
+    -0.005037014839304632,
+    -0.014007684277076082,
+    0.003898127987024219
+   ],
+   "ms": {
+    "key: latent": 50.37435004487634,
+    "key: + decoder (key half)": 70.8895290736109,
+    "key: + k_norm": 94.97739211656153,
+    "key: + RoPE": 118.58885292895138,
+    "value: decode (latent + value half)": 70.86520316079259,
+    "value: + weighted sum": 73.80881882272661,
+    "key: + scores (whole key path)": 123.22838604450226,
+    "value: pooled (whole value path)": 57.453281013295054,
+    "step: dense (rebuild + attention)": 220.76569916680455,
+    "step: streamed (scores + pooled values)": 181.8285600747913
+   }
+  },
+  "tasq": {
+   "info": {
+    "method": "tasq-pool",
+    "weights": "calibrated (/home/suryar/orcd/pool/tinyml/kvb/tasq_g8b8_s0_repro/tasq.pt)",
+    "fast_path": "fused search for keys and values",
+    "tokens_same_as_reference": "43/64",
+    "cache": "packed codes only; scores streamed from rebuilt key chunks, values summed a chunk at a time",
+    "real_vs_simulated_max_logit_diff": 2.3359375,
+    "real_vs_simulated_logit_scale": 19.375,
+    "real_vs_simulated_top1_same": "29/34"
+   },
+   "nll": {
+    "prealloc": 3.5413626932480327,
+    "codes": 3.5413626932480327,
+    "codes-pool": 3.54994649123455
+   },
+   "nll_dense_minus_simulated": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "nll_streamed_minus_simulated": [
+    0.008583797986517538,
+    -0.002594588795165009,
+    0.019382820219134088
+   ],
+   "ms": {
+    "key: codeword, un-permute, rescale + RoPE": 25.793937034904957,
+    "value: decode (codeword lookup)": 46.17225006222725,
+    "value: + weighted sum": 48.56491205282509,
+    "key: + scores (whole key path)": 28.548688860610127,
+    "value: pooled (whole value path)": 49.37573103234172,
+    "step: dense (rebuild + attention)": 139.15661699138582,
+    "step: streamed (scores + pooled values)": 77.73995911702514
+   }
+  }
+ }
+}

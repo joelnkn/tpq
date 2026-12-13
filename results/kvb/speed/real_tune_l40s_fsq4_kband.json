@@ -1,0 +1,80 @@
+{
+ "best": {
+  "CHUNK": {
+   "tpq": 4096,
+   "fsq": 4096,
+   "tasq": 8192
+  },
+  "CHUNK_STREAM": {
+   "tpq": 16384,
+   "fsq": 8192,
+   "tasq": 65536
+  },
+  "TUNE": {
+   "lookup": {
+    "tpq": [
+     "rows3",
+     1,
+     4
+    ],
+    "tasq": [
+     "rows3",
+     2,
+     4
+    ]
+   },
+   "pool": {
+    "tpq": [
+     64,
+     16,
+     256,
+     4
+    ],
+    "fsq": [
+     64,
+     16,
+     256,
+     4
+    ],
+    "tasq": [
+     64,
+     1024,
+     4
+    ]
+   },
+   "score": [
+    4,
+    1
+   ],
+   "unpack": [
+    256,
+    1
+   ],
+   "tasq_key": [
+    32,
+    4
+   ],
+   "tasq_score": [
+    32,
+    8
+   ],
+   "score_path": {
+    "tpq": "matmul",
+    "fsq": "matmul"
+   },
+   "dot": {
+    "tpq": [
+     128,
+     32,
+     8
+    ],
+    "fsq": [
+     64,
+     32,
+     4
+    ]
+   }
+  }
+ },
+ "note": "results/kvb/speed/real_tune_l40s.json with the TUNE launch settings of results/kvb/speed/real_tune_l40s_fsq4_kband_sweep.json; chunk sizes as validated"
+}

@@ -1,0 +1,81 @@
+{
+ "best": {
+  "CHUNK": {
+   "tpq": 4096,
+   "fsq": 4096,
+   "tasq": 8192
+  },
+  "CHUNK_STREAM": {
+   "tpq": 16384,
+   "fsq": 1024,
+   "tasq": 65536
+  },
+  "TUNE": {
+   "lookup": {
+    "tpq": [
+     "rows3",
+     1,
+     4
+    ],
+    "tasq": [
+     "rows3",
+     1,
+     1
+    ]
+   },
+   "pool": {
+    "tpq": [
+     128,
+     8,
+     1024,
+     4
+    ],
+    "fsq": [
+     64,
+     16,
+     1024,
+     8
+    ],
+    "tasq": [
+     64,
+     1024,
+     4
+    ]
+   },
+   "score": [
+    16,
+    1
+   ],
+   "dot": {
+    "tpq": [
+     128,
+     32,
+     8
+    ],
+    "fsq": [
+     128,
+     64,
+     8
+    ]
+   },
+   "score_path": {
+    "tpq": "dot",
+    "fsq": "dot"
+   },
+   "unpack": [
+    1024,
+    4
+   ],
+   "tasq_key": [
+    16,
+    4
+   ],
+   "tasq_score": [
+    32,
+    4
+   ],
+   "dot_below": 0
+  }
+ },
+ "note": "derived from real_tune_l40s.json; see scripts/kvb_real_tune.py"
+}

@@ -1,0 +1,744 @@
+{
+ "meta": {
+  "args": {
+   "model": "HuggingFaceTB/SmolLM3-3B-Base",
+   "methods": "fp16,fsq,tpq",
+   "contexts": "2048,8192,32768",
+   "batches": "1,8,32",
+   "caches": "prealloc",
+   "steps": 32,
+   "repeats": 3,
+   "ratio": 16,
+   "ds": 4,
+   "tasq_g": 8,
+   "tasq_bits": 8,
+   "dtype": "bfloat16",
+   "ckpt_dir": "/home/suryar/orcd/pool/tinyml/kvb",
+   "run_prefix": "smol3-3b_",
+   "run_suffix": "",
+   "require_trained": true,
+   "out": "results/kvb_models/smol3-3b/ttft_tpot_b200.json",
+   "selftest": false
+  },
+  "device": "NVIDIA B200",
+  "gpu_mem_gb": 191.512838144,
+  "torch": "2.15.0+cu132",
+  "git": "97d5c64",
+  "started": "2026-12-09 14:16:44",
+  "finished": "2026-12-09 14:24:33"
+ },
+ "methods": {
+  "fp16": {
+   "method": "fp16",
+   "weights": "pretrained (unmodified)",
+   "caches_agree": true
+  },
+  "fsq": {
+   "method": "fsq",
+   "weights": "trained (/home/suryar/orcd/pool/tinyml/kvb/smol3-3b_fsq_r16_t1.5e+07_s0/bottleneck.pt)",
+   "spec": {
+    "quant": "fsq",
+    "ratio": 16.0,
+    "bits": 1024,
+    "G": 256,
+    "L": 16
+   },
+   "bottleneck_params": 28357632,
+   "caches_agree": true
+  },
+  "tpq": {
+   "method": "tpq",
+   "weights": "trained (/home/suryar/orcd/pool/tinyml/kvb/smol3-3b_vq_r16_ds4_t1.5e+07_s0/bottleneck.pt)",
+   "spec": {
+    "quant": "vq",
+    "ratio": 16.0,
+    "bits": 1024,
+    "G": 512,
+    "m": 128,
+    "ds": 4,
+    "C": 256,
+    "bits_used": 1024,
+    "ratio_actual": 16.0
+   },
+   "bottleneck_params": 56678400,
+   "caches_agree": true
+  }
+ },
+ "cells": [
+  {
+   "method": "fp16",
+   "cache": "prealloc",
+   "context": 2048,
+   "prompt_len": 2015,
+   "batch": 1,
+   "cache_gb": 0.150994944,
+   "ttft_ms": 17.972256056964397,
+   "tpot_ms": 18.119299340469297,
+   "ttft_ms_samples": [
+    17.710231011733413,
+    17.972256056964397,
+    18.102725967764854
+   ],
+   "tpot_ms_samples": [
+    110.89434380846797,
+    18.119299340469297,
+    17.83202521619387
+   ],
+   "decode_tok_per_s": 55.18977203310002,
+   "prefill_tok_per_s": 112117.2541506925,
+   "peak_mem_gb": 6.583194112,
+   "peak_reserved_gb": 6.738149376,
+   "attempts": 1
+  },
+  {
+   "method": "fp16",
+   "cache": "prealloc",
+   "context": 2048,
+   "prompt_len": 2015,
+   "batch": 8,
+   "cache_gb": 1.207959552,
+   "ttft_ms": 116.7965920176357,
+   "tpot_ms": 18.28717641183175,
+   "ttft_ms_samples": [
+    117.07967100664973,
+    115.43700704351068,
+    116.7965920176357
+   ],
+   "tpot_ms_samples": [
+    111.40074327704497,
+    16.3713358779205,
+    18.28717641183175
+   ],
+   "decode_tok_per_s": 437.4650202873322,
+   "prefill_tok_per_s": 138017.72570184205,
+   "peak_mem_gb": 8.802499584,
+   "peak_reserved_gb": 9.013559296,
+   "attempts": 1
+  },
+  {
+   "method": "fp16",
+   "cache": "prealloc",
+   "context": 2048,
+   "prompt_len": 2015,
+   "batch": 32,
+   "cache_gb": 4.831838208,
+   "ttft_ms": 473.5413759481162,
+   "tpot_ms": 17.6428229387966,
+   "ttft_ms_samples": [
+    473.317583091557,
+    479.0236249100417,
+    473.5413759481162
+   ],
+   "tpot_ms_samples": [
+    110.52121149987215,
+    16.269337465928402,
+    17.6428229387966
+   ],
+   "decode_tok_per_s": 1813.7686985245396,
+   "prefill_tok_per_s": 136165.5037448402,
+   "peak_mem_gb": 16.414307328,
+   "peak_reserved_gb": 17.211326464,
+   "attempts": 1
+  },
+  {
+   "method": "fp16",
+   "cache": "prealloc",
+   "context": 8192,
+   "prompt_len": 8159,
+   "batch": 1,
+   "cache_gb": 0.603979776,
+   "ttft_ms": 68.07008315809071,
+   "tpot_ms": 19.493738407618366,
+   "ttft_ms_samples": [
+    68.03256808780134,
+    68.07008315809071,
+    68.57268186286092
+   ],
+   "tpot_ms_samples": [
+    114.53694527881453,
+    17.043165185896214,
+    19.493738407618366
+   ],
+   "decode_tok_per_s": 51.298523612545715,
+   "prefill_tok_per_s": 119861.76043080437,
+   "peak_mem_gb": 7.54821632,
+   "peak_reserved_gb": 7.797211136,
+   "attempts": 1
+  },
+  {
+   "method": "fp16",
+   "cache": "prealloc",
+   "context": 8192,
+   "prompt_len": 8159,
+   "batch": 8,
+   "cache_gb": 4.831838208,
+   "ttft_ms": 547.8553478606045,
+   "tpot_ms": 17.08843700180296,
+   "ttft_ms_samples": [
+    552.0522920414805,
+    546.8796798959374,
+    547.8553478606045
+   ],
+   "tpot_ms_samples": [
+    112.30430784053169,
+    17.08020691148704,
+    17.08843700180296
+   ],
+   "decode_tok_per_s": 468.15282165103457,
+   "prefill_tok_per_s": 119140.93794080788,
+   "peak_mem_gb": 16.481747968,
+   "peak_reserved_gb": 17.309892608,
+   "attempts": 1
+  },
+  {
+   "method": "fp16",
+   "cache": "prealloc",
+   "context": 8192,
+   "prompt_len": 8159,
+   "batch": 32,
+   "cache_gb": 19.327352832,
+   "ttft_ms": 2252.672129077837,
+   "tpot_ms": 18.9190814999165,
+   "ttft_ms_samples": [
+    2257.2196379769593,
+    2252.672129077837,
+    2252.018656115979
+   ],
+   "tpot_ms_samples": [
+    112.89652527921135,
+    15.445680997800082,
+    18.9190814999165
+   ],
+   "decode_tok_per_s": 1691.4140361487016,
+   "prefill_tok_per_s": 115901.46503338685,
+   "peak_mem_gb": 47.121380352,
+   "peak_reserved_gb": 50.369396736,
+   "attempts": 1
+  },
+  {
+   "method": "fp16",
+   "cache": "prealloc",
+   "context": 32768,
+   "prompt_len": 32735,
+   "batch": 1,
+   "cache_gb": 2.415919104,
+   "ttft_ms": 405.9629919938743,
+   "tpot_ms": 16.81298969197087,
+   "ttft_ms_samples": [
+    405.96720296889544,
+    405.9629919938743,
+    404.52547185122967
+   ],
+   "tpot_ms_samples": [
+    123.45132862537866,
+    16.81298969197087,
+    16.17921487923013
+   ],
+   "decode_tok_per_s": 59.47782151306232,
+   "prefill_tok_per_s": 80635.4289567704,
+   "peak_mem_gb": 11.398980608,
+   "peak_reserved_gb": 11.874074624,
+   "attempts": 1
+  },
+  {
+   "method": "fp16",
+   "cache": "prealloc",
+   "context": 32768,
+   "prompt_len": 32735,
+   "batch": 8,
+   "cache_gb": 19.327352832,
+   "ttft_ms": 3395.507312146947,
+   "tpot_ms": 19.078272125625517,
+   "ttft_ms_samples": [
+    3399.219324113801,
+    3359.3041070271283,
+    3395.507312146947
+   ],
+   "tpot_ms_samples": [
+    124.02911893877899,
+    19.078272125625517,
+    15.756450651679188
+   ],
+   "decode_tok_per_s": 419.32518559972607,
+   "prefill_tok_per_s": 77125.44133336464,
+   "peak_mem_gb": 47.198338048,
+   "peak_reserved_gb": 50.497323008,
+   "attempts": 1
+  },
+  {
+   "method": "fp16",
+   "cache": "prealloc",
+   "context": 32768,
+   "prompt_len": 32735,
+   "batch": 32,
+   "cache_gb": 77.309411328,
+   "ttft_ms": 13698.818305041641,
+   "tpot_ms": 19.664472150907386,
+   "ttft_ms_samples": [
+    13671.58836289309,
+    13752.475668909028,
+    13698.818305041641
+   ],
+   "tpot_ms_samples": [
+    121.6240144422045,
+    18.786976717819925,
+    19.664472150907386
+   ],
+   "decode_tok_per_s": 1627.3002272539215,
+   "prefill_tok_per_s": 76467.90961629707,
+   "peak_mem_gb": 169.949688832,
+   "peak_reserved_gb": 182.888431616,
+   "attempts": 1
+  },
+  {
+   "method": "fsq",
+   "cache": "prealloc",
+   "context": 2048,
+   "prompt_len": 2015,
+   "batch": 1,
+   "cache_gb": 0.150994944,
+   "ttft_ms": 23.668223060667515,
+   "tpot_ms": 24.336570750165265,
+   "ttft_ms_samples": [
+    23.443951969966292,
+    23.668223060667515,
+    25.970633141696453
+   ],
+   "tpot_ms_samples": [
+    22.270664405368734,
+    24.336570750165265,
+    25.87386724917451
+   ],
+   "decode_tok_per_s": 41.09042355497885,
+   "prefill_tok_per_s": 85135.24631042458,
+   "peak_mem_gb": 6.697165312,
+   "peak_reserved_gb": 6.859784192,
+   "attempts": 1
+  },
+  {
+   "method": "fsq",
+   "cache": "prealloc",
+   "context": 2048,
+   "prompt_len": 2015,
+   "batch": 8,
+   "cache_gb": 1.207959552,
+   "ttft_ms": 138.04602599702775,
+   "tpot_ms": 23.65721253590891,
+   "ttft_ms_samples": [
+    139.23466415144503,
+    138.04602599702775,
+    138.007024070248
+   ],
+   "tpot_ms_samples": [
+    23.348852213530336,
+    24.865577433956787,
+    23.65721253590891
+   ],
+   "decode_tok_per_s": 338.16325519572206,
+   "prefill_tok_per_s": 116772.64798877352,
+   "peak_mem_gb": 8.915930112,
+   "peak_reserved_gb": 9.151971328,
+   "attempts": 1
+  },
+  {
+   "method": "fsq",
+   "cache": "prealloc",
+   "context": 2048,
+   "prompt_len": 2015,
+   "batch": 32,
+   "cache_gb": 4.831838208,
+   "ttft_ms": 562.7048779278994,
+   "tpot_ms": 24.46655312087387,
+   "ttft_ms_samples": [
+    562.7048779278994,
+    562.0232601650059,
+    565.241526113823
+   ],
+   "tpot_ms_samples": [
+    24.46655312087387,
+    24.973028812382836,
+    23.9505003701197
+   ],
+   "decode_tok_per_s": 1307.9079771436582,
+   "prefill_tok_per_s": 114589.37451802571,
+   "peak_mem_gb": 16.527737856,
+   "peak_reserved_gb": 17.400070144,
+   "attempts": 1
+  },
+  {
+   "method": "fsq",
+   "cache": "prealloc",
+   "context": 8192,
+   "prompt_len": 8159,
+   "batch": 1,
+   "cache_gb": 0.603979776,
+   "ttft_ms": 79.34795203618705,
+   "tpot_ms": 22.080767594161443,
+   "ttft_ms_samples": [
+    79.34795203618705,
+    79.23471694812179,
+    79.51283291913569
+   ],
+   "tpot_ms_samples": [
+    22.080767594161443,
+    21.905877751123626,
+    23.66046153474599
+   ],
+   "decode_tok_per_s": 45.28828066033439,
+   "prefill_tok_per_s": 102825.59020904591,
+   "peak_mem_gb": 7.661646848,
+   "peak_reserved_gb": 7.920943104,
+   "attempts": 1
+  },
+  {
+   "method": "fsq",
+   "cache": "prealloc",
+   "context": 8192,
+   "prompt_len": 8159,
+   "batch": 8,
+   "cache_gb": 4.831838208,
+   "ttft_ms": 636.491762008518,
+   "tpot_ms": 24.102896837575827,
+   "ttft_ms_samples": [
+    636.491762008518,
+    637.4433641321957,
+    634.805983165279
+   ],
+   "tpot_ms_samples": [
+    26.49196403217502,
+    23.205891280667856,
+    24.102896837575827
+   ],
+   "decode_tok_per_s": 331.91031160736645,
+   "prefill_tok_per_s": 102549.63833942989,
+   "peak_mem_gb": 16.595127808,
+   "peak_reserved_gb": 17.50073344,
+   "attempts": 1
+  },
+  {
+   "method": "fsq",
+   "cache": "prealloc",
+   "context": 8192,
+   "prompt_len": 8159,
+   "batch": 32,
+   "cache_gb": 19.327352832,
+   "ttft_ms": 2619.640924036503,
+   "tpot_ms": 23.51273168460466,
+   "ttft_ms_samples": [
+    2619.640924036503,
+    2607.4702609330416,
+    2644.7322459425777
+   ],
+   "tpot_ms_samples": [
+    23.51273168460466,
+    24.157222687790636,
+    23.080013153958134
+   ],
+   "decode_tok_per_s": 1360.9647925745912,
+   "prefill_tok_per_s": 99665.56775181984,
+   "peak_mem_gb": 47.23481088,
+   "peak_reserved_gb": 50.74059264,
+   "attempts": 1
+  },
+  {
+   "method": "fsq",
+   "cache": "prealloc",
+   "context": 32768,
+   "prompt_len": 32735,
+   "batch": 1,
+   "cache_gb": 2.415919104,
+   "ttft_ms": 449.1532288957387,
+   "tpot_ms": 23.85014003084507,
+   "ttft_ms_samples": [
+    449.1699819918722,
+    449.1532288957387,
+    448.22134217247367
+   ],
+   "tpot_ms_samples": [
+    22.069830280088354,
+    23.85014003084507,
+    24.311128901899792
+   ],
+   "decode_tok_per_s": 41.92847499875109,
+   "prefill_tok_per_s": 72881.58671480624,
+   "peak_mem_gb": 11.512411136,
+   "peak_reserved_gb": 12.010389504,
+   "attempts": 1
+  },
+  {
+   "method": "fsq",
+   "cache": "prealloc",
+   "context": 32768,
+   "prompt_len": 32735,
+   "batch": 8,
+   "cache_gb": 19.327352832,
+   "ttft_ms": 3711.533164838329,
+   "tpot_ms": 24.697341563296504,
+   "ttft_ms_samples": [
+    3711.3682189956307,
+    3711.533164838329,
+    3759.330936940387
+   ],
+   "tpot_ms_samples": [
+    24.115615378832445,
+    28.605571344087366,
+    24.697341563296504
+   ],
+   "decode_tok_per_s": 323.9215030288544,
+   "prefill_tok_per_s": 70558.44266217334,
+   "peak_mem_gb": 47.311768576,
+   "peak_reserved_gb": 50.88739328,
+   "attempts": 1
+  },
+  {
+   "method": "fsq",
+   "cache": "prealloc",
+   "context": 32768,
+   "prompt_len": 32735,
+   "batch": 32,
+   "cache_gb": 77.309411328,
+   "ttft_ms": 15012.763282982633,
+   "tpot_ms": 24.2018318749615,
+   "ttft_ms_samples": [
+    15012.763282982633,
+    15058.03360696882,
+    14904.966075904667
+   ],
+   "tpot_ms_samples": [
+    24.2018318749615,
+    22.717673469742294,
+    24.413702281890437
+   ],
+   "decode_tok_per_s": 1322.2139615433928,
+   "prefill_tok_per_s": 69775.29587690174,
+   "peak_mem_gb": 170.063127552,
+   "peak_reserved_gb": 184.083808256,
+   "attempts": 1
+  },
+  {
+   "method": "tpq",
+   "cache": "prealloc",
+   "context": 2048,
+   "prompt_len": 2015,
+   "batch": 1,
+   "cache_gb": 0.150994944,
+   "ttft_ms": 41.90706089138985,
+   "tpot_ms": 27.99521949782502,
+   "ttft_ms_samples": [
+    41.876034112647176,
+    42.04169916920364,
+    41.90706089138985
+   ],
+   "tpot_ms_samples": [
+    27.99521949782502,
+    28.62673968775198,
+    27.48798334505409
+   ],
+   "decode_tok_per_s": 35.72038433482156,
+   "prefill_tok_per_s": 48082.58935701211,
+   "peak_mem_gb": 7.252163584,
+   "peak_reserved_gb": 7.602176,
+   "attempts": 1
+  },
+  {
+   "method": "tpq",
+   "cache": "prealloc",
+   "context": 2048,
+   "prompt_len": 2015,
+   "batch": 8,
+   "cache_gb": 1.207959552,
+   "ttft_ms": 298.9455920178443,
+   "tpot_ms": 30.54219962359639,
+   "ttft_ms_samples": [
+    298.9758988842368,
+    298.8332200329751,
+    298.9455920178443
+   ],
+   "tpot_ms_samples": [
+    30.256216938141733,
+    31.189596746116877,
+    30.54219962359639
+   ],
+   "decode_tok_per_s": 261.9326734351947,
+   "prefill_tok_per_s": 53922.855631327664,
+   "peak_mem_gb": 9.071746048,
+   "peak_reserved_gb": 9.722396672,
+   "attempts": 1
+  },
+  {
+   "method": "tpq",
+   "cache": "prealloc",
+   "context": 2048,
+   "prompt_len": 2015,
+   "batch": 32,
+   "cache_gb": 4.831838208,
+   "ttft_ms": 1190.145674860105,
+   "tpot_ms": 30.032820686756168,
+   "ttft_ms_samples": [
+    1191.2534919101745,
+    1190.145674860105,
+    1188.5858450550586
+   ],
+   "tpot_ms_samples": [
+    29.01186331291683,
+    30.81541722349357,
+    30.032820686756168
+   ],
+   "decode_tok_per_s": 1065.500984198641,
+   "prefill_tok_per_s": 54178.2416741373,
+   "peak_mem_gb": 16.683357184,
+   "peak_reserved_gb": 17.622368256,
+   "attempts": 1
+  },
+  {
+   "method": "tpq",
+   "cache": "prealloc",
+   "context": 8192,
+   "prompt_len": 8159,
+   "batch": 1,
+   "cache_gb": 0.603979776,
+   "ttft_ms": 161.3111800979823,
+   "tpot_ms": 28.33422077674186,
+   "ttft_ms_samples": [
+    161.2934898585081,
+    161.3111800979823,
+    161.39819798991084
+   ],
+   "tpot_ms_samples": [
+    27.32597322028596,
+    28.33422077674186,
+    28.90799097076524
+   ],
+   "decode_tok_per_s": 35.29301221584501,
+   "prefill_tok_per_s": 50579.2592617829,
+   "peak_mem_gb": 7.833975808,
+   "peak_reserved_gb": 8.197767168,
+   "attempts": 1
+  },
+  {
+   "method": "tpq",
+   "cache": "prealloc",
+   "context": 8192,
+   "prompt_len": 8159,
+   "batch": 8,
+   "cache_gb": 4.831838208,
+   "ttft_ms": 1271.9300088938326,
+   "tpot_ms": 30.210283410269767,
+   "ttft_ms_samples": [
+    1270.9793150424957,
+    1273.1799550820142,
+    1271.9300088938326
+   ],
+   "tpot_ms_samples": [
+    28.597923563211225,
+    30.23617481085239,
+    30.210283410269767
+   ],
+   "decode_tok_per_s": 264.81049155866106,
+   "prefill_tok_per_s": 51317.28911464674,
+   "peak_mem_gb": 16.750861312,
+   "peak_reserved_gb": 18.253611008,
+   "attempts": 1
+  },
+  {
+   "method": "tpq",
+   "cache": "prealloc",
+   "context": 8192,
+   "prompt_len": 8159,
+   "batch": 32,
+   "cache_gb": 19.327352832,
+   "ttft_ms": 5384.337562834844,
+   "tpot_ms": 29.055872502794955,
+   "ttft_ms_samples": [
+    5502.281025052071,
+    5384.337562834844,
+    5376.126772956923
+   ],
+   "tpot_ms_samples": [
+    28.662441778578795,
+    29.055872502794955,
+    30.416911409702152
+   ],
+   "decode_tok_per_s": 1101.3264185035862,
+   "prefill_tok_per_s": 48490.27330718426,
+   "peak_mem_gb": 47.39056128,
+   "peak_reserved_gb": 51.157925888,
+   "attempts": 1
+  },
+  {
+   "method": "tpq",
+   "cache": "prealloc",
+   "context": 32768,
+   "prompt_len": 32735,
+   "batch": 1,
+   "cache_gb": 2.415919104,
+   "ttft_ms": 757.4015671852976,
+   "tpot_ms": 28.580583370057866,
+   "ttft_ms_samples": [
+    758.0899780150503,
+    755.5139700416476,
+    757.4015671852976
+   ],
+   "tpot_ms_samples": [
+    28.713119092572015,
+    28.29824809305137,
+    28.580583370057866
+   ],
+   "decode_tok_per_s": 34.98878896389634,
+   "prefill_tok_per_s": 43220.13766310496,
+   "peak_mem_gb": 11.668161536,
+   "peak_reserved_gb": 12.249464832,
+   "attempts": 1
+  },
+  {
+   "method": "tpq",
+   "cache": "prealloc",
+   "context": 32768,
+   "prompt_len": 32735,
+   "batch": 8,
+   "cache_gb": 19.327352832,
+   "ttft_ms": 6493.918746011332,
+   "tpot_ms": 29.13457094109617,
+   "ttft_ms_samples": [
+    6493.918746011332,
+    6453.704219078645,
+    6499.14966779761
+   ],
+   "tpot_ms_samples": [
+    29.088534814945888,
+    29.263377968163695,
+    29.13457094109617
+   ],
+   "decode_tok_per_s": 274.5878776170851,
+   "prefill_tok_per_s": 40326.959766912834,
+   "peak_mem_gb": 47.467518976,
+   "peak_reserved_gb": 53.454307328,
+   "attempts": 1
+  },
+  {
+   "method": "tpq",
+   "cache": "prealloc",
+   "context": 32768,
+   "prompt_len": 32735,
+   "batch": 32,
+   "cache_gb": 77.309411328,
+   "ttft_ms": 25401.047938968986,
+   "tpot_ms": 28.52901950245723,
+   "ttft_ms_samples": [
+    25411.58018214628,
+    25401.047938968986,
+    25376.425507944077
+   ],
+   "tpot_ms_samples": [
+    30.482296308036894,
+    28.45507243910106,
+    28.52901950245723
+   ],
+   "decode_tok_per_s": 1121.6649067537637,
+   "prefill_tok_per_s": 41239.243456288605,
+   "peak_mem_gb": 170.218607616,
+   "peak_reserved_gb": 181.017772032,
+   "attempts": 1
+  }
+ ]
+}

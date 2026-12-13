@@ -1,0 +1,1807 @@
+{
+ "meta": {
+  "args": {
+   "model": "Qwen/Qwen3-0.6B-Base",
+   "methods": "fp16,fsq,tpq,tasq",
+   "contexts": "2048,8192,32768",
+   "batches": "1,8,32",
+   "caches": "prealloc,dynamic",
+   "steps": 32,
+   "repeats": 3,
+   "ratio": 16,
+   "ds": 4,
+   "tasq_g": 8,
+   "tasq_bits": 8,
+   "dtype": "bfloat16",
+   "ckpt_dir": "/home/suryar/orcd/pool/tinyml/kvb",
+   "run_suffix": "_repro",
+   "require_trained": true,
+   "out": "results/kvb/speed/ttft_tpot_b200.json",
+   "selftest": false
+  },
+  "device": "NVIDIA B200",
+  "gpu_mem_gb": 191.512838144,
+  "torch": "2.15.0+cu132",
+  "git": "97d5c64",
+  "started": "2026-12-08 17:44:49",
+  "finished": "2026-12-08 18:00:32"
+ },
+ "methods": {
+  "fp16": {
+   "method": "fp16",
+   "weights": "pretrained (unmodified)",
+   "caches_agree": true
+  },
+  "fsq": {
+   "method": "fsq",
+   "weights": "trained (/home/suryar/orcd/pool/tinyml/kvb/fsq_r16_t1.5e+07_s0_repro/bottleneck.pt)",
+   "spec": {
+    "quant": "fsq",
+    "ratio": 16.0,
+    "bits": 2048,
+    "G": 512,
+    "L": 16
+   },
+   "bottleneck_params": 44111872,
+   "caches_agree": true
+  },
+  "tpq": {
+   "method": "tpq",
+   "weights": "trained (/home/suryar/orcd/pool/tinyml/kvb/vq_r16_ds4_t1.5e+07_s0_repro/bottleneck.pt)",
+   "spec": {
+    "quant": "vq",
+    "ratio": 16.0,
+    "bits": 2048,
+    "G": 1024,
+    "m": 256,
+    "ds": 4,
+    "C": 256,
+    "bits_used": 2048,
+    "ratio_actual": 16.0
+   },
+   "bottleneck_params": 88166400,
+   "caches_agree": true
+  },
+  "tasq": {
+   "method": "tasq",
+   "weights": "calibrated (/home/suryar/orcd/pool/tinyml/kvb/tasq_g8b8_s0_repro/tasq.pt)",
+   "spec": {
+    "quant": "tasq",
+    "g": 8,
+    "bits": 8,
+    "ratio": 15.875968992248062
+   },
+   "caches_agree": true
+  }
+ },
+ "cells": [
+  {
+   "method": "fp16",
+   "cache": "prealloc",
+   "context": 2048,
+   "prompt_len": 2015,
+   "batch": 1,
+   "cache_gb": 0.234881024,
+   "ttft_ms": 19.773710053414106,
+   "tpot_ms": 19.191412160580512,
+   "ttft_ms_samples": [
+    19.773710053414106,
+    20.976288942620158,
+    19.6387090254575
+   ],
+   "tpot_ms_samples": [
+    67.16707455780124,
+    19.191412160580512,
+    18.273914502060506
+   ],
+   "decode_tok_per_s": 52.10663976328001,
+   "prefill_tok_per_s": 101902.98100644458,
+   "peak_mem_gb": 1.50531584,
+   "peak_reserved_gb": 1.589641216,
+   "attempts": 1
+  },
+  {
+   "method": "fp16",
+   "cache": "prealloc",
+   "context": 2048,
+   "prompt_len": 2015,
+   "batch": 8,
+   "cache_gb": 1.879048192,
+   "ttft_ms": 62.15724581852555,
+   "tpot_ms": 18.212662907899357,
+   "ttft_ms_samples": [
+    62.15724581852555,
+    62.169607961550355,
+    62.14096280746162
+   ],
+   "tpot_ms_samples": [
+    67.90704993909458,
+    18.212662907899357,
+    18.186584005889017
+   ],
+   "decode_tok_per_s": 439.2548217938064,
+   "prefill_tok_per_s": 259342.25025130605,
+   "peak_mem_gb": 3.503141888,
+   "peak_reserved_gb": 4.286578688,
+   "attempts": 1
+  },
+  {
+   "method": "fp16",
+   "cache": "prealloc",
+   "context": 2048,
+   "prompt_len": 2015,
+   "batch": 32,
+   "cache_gb": 7.516192768,
+   "ttft_ms": 241.2838339805603,
+   "tpot_ms": 18.808129309036303,
+   "ttft_ms_samples": [
+    241.37453502044082,
+    241.2826418876648,
+    241.2838339805603
+   ],
+   "tpot_ms_samples": [
+    68.7099808419589,
+    18.694697500905022,
+    18.808129309036303
+   ],
+   "decode_tok_per_s": 1701.3919605830074,
+   "prefill_tok_per_s": 267237.1328664937,
+   "peak_mem_gb": 10.427046912,
+   "peak_reserved_gb": 17.20713216,
+   "attempts": 1
+  },
+  {
+   "method": "fp16",
+   "cache": "prealloc",
+   "context": 8192,
+   "prompt_len": 8159,
+   "batch": 1,
+   "cache_gb": 0.939524096,
+   "ttft_ms": 39.36334000900388,
+   "tpot_ms": 18.641048372955993,
+   "ttft_ms_samples": [
+    39.37775199301541,
+    39.36334000900388,
+    39.29666010662913
+   ],
+   "tpot_ms_samples": [
+    68.65406621363945,
+    18.59940733993426,
+    18.641048372955993
+   ],
+   "decode_tok_per_s": 53.6450515010077,
+   "prefill_tok_per_s": 207274.0778128515,
+   "peak_mem_gb": 2.354719232,
+   "peak_reserved_gb": 2.577399808,
+   "attempts": 1
+  },
+  {
+   "method": "fp16",
+   "cache": "prealloc",
+   "context": 8192,
+   "prompt_len": 8159,
+   "batch": 8,
+   "cache_gb": 7.516192768,
+   "ttft_ms": 291.6030599735677,
+   "tpot_ms": 18.229581342893653,
+   "ttft_ms_samples": [
+    291.6030599735677,
+    290.5318629927933,
+    291.8761931359768
+   ],
+   "tpot_ms_samples": [
+    68.2246678697993,
+    18.229581342893653,
+    18.149241746868938
+   ],
+   "decode_tok_per_s": 438.8471599825632,
+   "prefill_tok_per_s": 223838.52901240665,
+   "peak_mem_gb": 10.452556288,
+   "peak_reserved_gb": 14.747172864,
+   "attempts": 1
+  },
+  {
+   "method": "fp16",
+   "cache": "prealloc",
+   "context": 8192,
+   "prompt_len": 8159,
+   "batch": 32,
+   "cache_gb": 30.064771072,
+   "ttft_ms": 1168.4317761100829,
+   "tpot_ms": 19.118021467875224,
+   "ttft_ms_samples": [
+    1166.8316051363945,
+    1169.0053851343691,
+    1168.4317761100829
+   ],
+   "tpot_ms_samples": [
+    71.01770490407944,
+    18.7955157525721,
+    19.118021467875224
+   ],
+   "decode_tok_per_s": 1673.8133730925495,
+   "prefill_tok_per_s": 223451.6429099595,
+   "peak_mem_gb": 38.214967808,
+   "peak_reserved_gb": 65.947041792,
+   "attempts": 1
+  },
+  {
+   "method": "fp16",
+   "cache": "prealloc",
+   "context": 32768,
+   "prompt_len": 32735,
+   "batch": 1,
+   "cache_gb": 3.758096384,
+   "ttft_ms": 244.56385103985667,
+   "tpot_ms": 18.951591810036916,
+   "ttft_ms_samples": [
+    244.56385103985667,
+    243.90545999631286,
+    244.62527688592672
+   ],
+   "tpot_ms_samples": [
+    70.44475484144641,
+    18.671926685783546,
+    18.951591810036916
+   ],
+   "decode_tok_per_s": 52.766016175506266,
+   "prefill_tok_per_s": 133850.52558182512,
+   "peak_mem_gb": 5.841144832,
+   "peak_reserved_gb": 7.05691648,
+   "attempts": 1
+  },
+  {
+   "method": "fp16",
+   "cache": "prealloc",
+   "context": 32768,
+   "prompt_len": 32735,
+   "batch": 8,
+   "cache_gb": 30.064771072,
+   "ttft_ms": 1989.949761889875,
+   "tpot_ms": 18.452903561410494,
+   "ttft_ms_samples": [
+    1992.88983293809,
+    1989.949761889875,
+    1981.7923251539469
+   ],
+   "tpot_ms_samples": [
+    68.30340749729658,
+    18.383147653366905,
+    18.452903561410494
+   ],
+   "decode_tok_per_s": 433.53610847075277,
+   "prefill_tok_per_s": 131601.3122619186,
+   "peak_mem_gb": 38.24993792,
+   "peak_reserved_gb": 55.484350464,
+   "attempts": 1
+  },
+  {
+   "method": "fp16",
+   "cache": "prealloc",
+   "context": 32768,
+   "prompt_len": 32735,
+   "batch": 32,
+   "cache_gb": 120.259084288,
+   "error": "out of memory",
+   "oom_detail": "CUDA out of memory. Tried to allocate 5.99 GiB. GPU 0 has a total capacity of 178.36 GiB of which 2.55 GiB is free. Including non-PyTorch memory, this process has 175.80 GiB memory in use. Of the allocated memory 115.12 GiB is allocated by PyTorch, and 59.88 GiB is reserved by PyTorch but unallocated. If reserved but unallocated memory is large try setting PYTORCH_CUDA_ALLOC_CONF=expandable_segmen",
+   "oom_stage": "warm-up",
+   "oom_after_repeats": 0,
+   "attempts": 2
+  },
+  {
+   "method": "fp16",
+   "cache": "dynamic",
+   "context": 2048,
+   "prompt_len": 2015,
+   "batch": 1,
+   "cache_gb": 0.234881024,
+   "ttft_ms": 19.005924928933382,
+   "tpot_ms": 17.58144349878421,
+   "ttft_ms_samples": [
+    21.369325928390026,
+    19.005924928933382,
+    18.959162989631295
+   ],
+   "tpot_ms_samples": [
+    68.90762440889375,
+    17.58144349878421,
+    17.363062157528475
+   ],
+   "decode_tok_per_s": 56.878151106827595,
+   "prefill_tok_per_s": 106019.57060939955,
+   "peak_mem_gb": 1.502747648,
+   "peak_reserved_gb": 1.577058304,
+   "attempts": 1
+  },
+  {
+   "method": "fp16",
+   "cache": "dynamic",
+   "context": 2048,
+   "prompt_len": 2015,
+   "batch": 8,
+   "cache_gb": 1.879048192,
+   "ttft_ms": 66.98546395637095,
+   "tpot_ms": 17.287836031755432,
+   "ttft_ms_samples": [
+    66.96946686133742,
+    67.00154603458941,
+    66.98546395637095
+   ],
+   "tpot_ms_samples": [
+    65.54071563004982,
+    17.23144162679091,
+    17.287836031755432
+   ],
+   "decode_tok_per_s": 462.7531164285151,
+   "prefill_tok_per_s": 240649.22518860654,
+   "peak_mem_gb": 3.477976064,
+   "peak_reserved_gb": 4.039114752,
+   "attempts": 1
+  },
+  {
+   "method": "fp16",
+   "cache": "dynamic",
+   "context": 2048,
+   "prompt_len": 2015,
+   "batch": 32,
+   "cache_gb": 7.516192768,
+   "ttft_ms": 261.1369409132749,
+   "tpot_ms": 18.568620849691797,
+   "ttft_ms_samples": [
+    261.1712319776416,
+    261.1200420651585,
+    261.1369409132749
+   ],
+   "tpot_ms_samples": [
+    69.81115565577056,
+    18.555368689703755,
+    18.568620849691797
+   ],
+   "decode_tok_per_s": 1723.3374658803018,
+   "prefill_tok_per_s": 246920.2548459591,
+   "peak_mem_gb": 10.308819968,
+   "peak_reserved_gb": 13.402898432,
+   "attempts": 1
+  },
+  {
+   "method": "fp16",
+   "cache": "dynamic",
+   "context": 8192,
+   "prompt_len": 8159,
+   "batch": 1,
+   "cache_gb": 0.939524096,
+   "ttft_ms": 41.916358983144164,
+   "tpot_ms": 17.59819418657571,
+   "ttft_ms_samples": [
+    41.95377300493419,
+    41.916358983144164,
+    41.852360125631094
+   ],
+   "tpot_ms_samples": [
+    69.12117869069334,
+    17.59819418657571,
+    17.46264237590367
+   ],
+   "decode_tok_per_s": 56.82401213431444,
+   "prefill_tok_per_s": 194649.54013016686,
+   "peak_mem_gb": 2.353367552,
+   "peak_reserved_gb": 2.52706816,
+   "attempts": 1
+  },
+  {
+   "method": "fp16",
+   "cache": "dynamic",
+   "context": 8192,
+   "prompt_len": 8159,
+   "batch": 8,
+   "cache_gb": 7.516192768,
+   "ttft_ms": 310.69529708474874,
+   "tpot_ms": 18.00352893769741,
+   "ttft_ms_samples": [
+    310.69529708474874,
+    310.6098349671811,
+    310.9467208851129
+   ],
+   "tpot_ms_samples": [
+    66.00836684083333,
+    17.987860439461656,
+    18.00352893769741
+   ],
+   "decode_tok_per_s": 444.35732725981734,
+   "prefill_tok_per_s": 210083.64340383201,
+   "peak_mem_gb": 10.422180352,
+   "peak_reserved_gb": 11.783897088,
+   "attempts": 1
+  },
+  {
+   "method": "fp16",
+   "cache": "dynamic",
+   "context": 8192,
+   "prompt_len": 8159,
+   "batch": 32,
+   "cache_gb": 30.064771072,
+   "ttft_ms": 1246.7221419792622,
+   "tpot_ms": 18.502164872188587,
+   "ttft_ms_samples": [
+    1246.7221419792622,
+    1248.2166669797152,
+    1244.7029300965369
+   ],
+   "tpot_ms_samples": [
+    68.09004725073464,
+    18.492569339287,
+    18.502164872188587
+   ],
+   "decode_tok_per_s": 1729.5273402357689,
+   "prefill_tok_per_s": 209419.55806247555,
+   "peak_mem_gb": 38.09647872,
+   "peak_reserved_gb": 51.00273664,
+   "attempts": 1
+  },
+  {
+   "method": "fp16",
+   "cache": "dynamic",
+   "context": 32768,
+   "prompt_len": 32735,
+   "batch": 1,
+   "cache_gb": 3.758096384,
+   "ttft_ms": 254.35594492591918,
+   "tpot_ms": 18.39055812888546,
+   "ttft_ms_samples": [
+    254.35594492591918,
+    254.19455603696406,
+    254.79994690977037
+   ],
+   "tpot_ms_samples": [
+    69.05989150254754,
+    18.39055812888546,
+    18.331172970647458
+   ],
+   "decode_tok_per_s": 54.37572872947951,
+   "prefill_tok_per_s": 128697.60134575987,
+   "peak_mem_gb": 5.839522816,
+   "peak_reserved_gb": 6.587154432,
+   "attempts": 1
+  },
+  {
+   "method": "fp16",
+   "cache": "dynamic",
+   "context": 32768,
+   "prompt_len": 32735,
+   "batch": 8,
+   "cache_gb": 30.064771072,
+   "ttft_ms": 2068.5651290696114,
+   "tpot_ms": 18.239887969684787,
+   "ttft_ms_samples": [
+    2068.5651290696114,
+    2066.855698823929,
+    2070.6563068088144
+   ],
+   "tpot_ms_samples": [
+    66.810859090765,
+    18.230526096886024,
+    18.239887969684787
+   ],
+   "decode_tok_per_s": 438.59918510992105,
+   "prefill_tok_per_s": 126599.83305325612,
+   "peak_mem_gb": 38.219561984,
+   "peak_reserved_gb": 43.66270464,
+   "attempts": 1
+  },
+  {
+   "method": "fp16",
+   "cache": "dynamic",
+   "context": 32768,
+   "prompt_len": 32735,
+   "batch": 32,
+   "cache_gb": 120.259084288,
+   "ttft_ms": 8383.302676025778,
+   "tpot_ms": 60.43920834054006,
+   "ttft_ms_samples": [
+    8407.314324053004,
+    8383.302676025778,
+    8367.062321864069
+   ],
+   "tpot_ms_samples": [
+    75.21526827622438,
+    60.43920834054006,
+    60.435019186115824
+   ],
+   "decode_tok_per_s": 529.457629883212,
+   "prefill_tok_per_s": 124953.14084217123,
+   "peak_mem_gb": 149.248416768,
+   "peak_reserved_gb": 183.687446528,
+   "attempts": 1
+  },
+  {
+   "method": "fsq",
+   "cache": "prealloc",
+   "context": 2048,
+   "prompt_len": 2015,
+   "batch": 1,
+   "cache_gb": 0.234881024,
+   "ttft_ms": 25.647759903222322,
+   "tpot_ms": 23.44494427961763,
+   "ttft_ms_samples": [
+    25.561738992109895,
+    25.647759903222322,
+    25.738097028806806
+   ],
+   "tpot_ms_samples": [
+    23.44494427961763,
+    23.503066528064664,
+    23.09424919076264
+   ],
+   "decode_tok_per_s": 42.65311907221599,
+   "prefill_tok_per_s": 78564.36615140179,
+   "peak_mem_gb": 1.682912256,
+   "peak_reserved_gb": 1.790967808,
+   "attempts": 1
+  },
+  {
+   "method": "fsq",
+   "cache": "prealloc",
+   "context": 2048,
+   "prompt_len": 2015,
+   "batch": 8,
+   "cache_gb": 1.879048192,
+   "ttft_ms": 96.37173009105027,
+   "tpot_ms": 22.364754462614655,
+   "ttft_ms_samples": [
+    96.4420901145786,
+    96.37173009105027,
+    96.35201981291175
+   ],
+   "tpot_ms_samples": [
+    22.23343134392053,
+    22.364754462614655,
+    22.44738237641286
+   ],
+   "decode_tok_per_s": 357.7056932761301,
+   "prefill_tok_per_s": 167268.96969443338,
+   "peak_mem_gb": 3.679589376,
+   "peak_reserved_gb": 4.72907776,
+   "attempts": 1
+  },
+  {
+   "method": "fsq",
+   "cache": "prealloc",
+   "context": 2048,
+   "prompt_len": 2015,
+   "batch": 32,
+   "cache_gb": 7.516192768,
+   "ttft_ms": 369.2798570264131,
+   "tpot_ms": 25.17128293402493,
+   "ttft_ms_samples": [
+    369.39132516272366,
+    369.2798570264131,
+    369.2634201142937
+   ],
+   "tpot_ms_samples": [
+    25.00171947031049,
+    25.44104946719017,
+    25.17128293402493
+   ],
+   "decode_tok_per_s": 1271.289988828676,
+   "prefill_tok_per_s": 174610.1195966072,
+   "peak_mem_gb": 10.603101184,
+   "peak_reserved_gb": 16.71430144,
+   "attempts": 1
+  },
+  {
+   "method": "fsq",
+   "cache": "prealloc",
+   "context": 8192,
+   "prompt_len": 8159,
+   "batch": 1,
+   "cache_gb": 0.939524096,
+   "ttft_ms": 55.40809710510075,
+   "tpot_ms": 23.304530965106096,
+   "ttft_ms_samples": [
+    55.385696003213525,
+    55.40809710510075,
+    55.43161602690816
+   ],
+   "tpot_ms_samples": [
+    23.304530965106096,
+    23.64455762290163,
+    22.6305120595498
+   ],
+   "decode_tok_per_s": 42.910110548772735,
+   "prefill_tok_per_s": 147252.84617740283,
+   "peak_mem_gb": 2.530432,
+   "peak_reserved_gb": 2.833252352,
+   "attempts": 1
+  },
+  {
+   "method": "fsq",
+   "cache": "prealloc",
+   "context": 8192,
+   "prompt_len": 8159,
+   "batch": 8,
+   "cache_gb": 7.516192768,
+   "ttft_ms": 425.0429521780461,
+   "tpot_ms": 22.67749865859514,
+   "ttft_ms_samples": [
+    425.0429521780461,
+    425.0409079249948,
+    425.0541541259736
+   ],
+   "tpot_ms_samples": [
+    22.993197591858916,
+    22.67749865859514,
+    22.62398271705024
+   ],
+   "decode_tok_per_s": 352.7725927995092,
+   "prefill_tok_per_s": 153565.65651901043,
+   "peak_mem_gb": 10.629485568,
+   "peak_reserved_gb": 15.080620032,
+   "attempts": 1
+  },
+  {
+   "method": "fsq",
+   "cache": "prealloc",
+   "context": 8192,
+   "prompt_len": 8159,
+   "batch": 32,
+   "cache_gb": 30.064771072,
+   "ttft_ms": 1679.8960659652948,
+   "tpot_ms": 25.027753690665122,
+   "ttft_ms_samples": [
+    1686.9577269535512,
+    1679.8960659652948,
+    1677.0828070584685
+   ],
+   "tpot_ms_samples": [
+    25.027753690665122,
+    25.03191769210389,
+    23.85582937131403
+   ],
+   "decode_tok_per_s": 1278.580586796145,
+   "prefill_tok_per_s": 155419.1388917711,
+   "peak_mem_gb": 38.390988288,
+   "peak_reserved_gb": 63.440945152,
+   "attempts": 1
+  },
+  {
+   "method": "fsq",
+   "cache": "prealloc",
+   "context": 32768,
+   "prompt_len": 32735,
+   "batch": 1,
+   "cache_gb": 3.758096384,
+   "ttft_ms": 307.2325889952481,
+   "tpot_ms": 23.659798564040102,
+   "ttft_ms_samples": [
+    307.5948709156364,
+    307.016413891688,
+    307.2325889952481
+   ],
+   "tpot_ms_samples": [
+    23.659798564040102,
+    23.730549626634456,
+    23.53280699753668
+   ],
+   "decode_tok_per_s": 42.26578672228737,
+   "prefill_tok_per_s": 106547.94176312562,
+   "peak_mem_gb": 6.016173056,
+   "peak_reserved_gb": 7.36100352,
+   "attempts": 1
+  },
+  {
+   "method": "fsq",
+   "cache": "prealloc",
+   "context": 32768,
+   "prompt_len": 32735,
+   "batch": 8,
+   "cache_gb": 30.064771072,
+   "ttft_ms": 2524.847022956237,
+   "tpot_ms": 23.37304753018543,
+   "ttft_ms_samples": [
+    2536.119318800047,
+    2524.847022956237,
+    2514.2681340221316
+   ],
+   "tpot_ms_samples": [
+    22.469143783382606,
+    23.486362464609556,
+    23.37304753018543
+   ],
+   "decode_tok_per_s": 342.27457885704865,
+   "prefill_tok_per_s": 103721.13542680131,
+   "peak_mem_gb": 38.426924032,
+   "peak_reserved_gb": 56.197382144,
+   "attempts": 1
+  },
+  {
+   "method": "fsq",
+   "cache": "prealloc",
+   "context": 32768,
+   "prompt_len": 32735,
+   "batch": 32,
+   "cache_gb": 120.259084288,
+   "error": "out of memory",
+   "oom_detail": "CUDA out of memory. Tried to allocate 5.99 GiB. GPU 0 has a total capacity of 178.36 GiB of which 2.36 GiB is free. Including non-PyTorch memory, this process has 175.98 GiB memory in use. Of the allocated memory 105.28 GiB is allocated by PyTorch, and 69.88 GiB is reserved by PyTorch but unallocated. If reserved but unallocated memory is large try setting PYTORCH_CUDA_ALLOC_CONF=expandable_segmen",
+   "oom_stage": "warm-up",
+   "oom_after_repeats": 0,
+   "attempts": 2
+  },
+  {
+   "method": "fsq",
+   "cache": "dynamic",
+   "context": 2048,
+   "prompt_len": 2015,
+   "batch": 1,
+   "cache_gb": 0.234881024,
+   "ttft_ms": 25.078970938920975,
+   "tpot_ms": 23.067480280587915,
+   "ttft_ms_samples": [
+    25.029662996530533,
+    25.24648094549775,
+    25.078970938920975
+   ],
+   "tpot_ms_samples": [
+    23.352565527602565,
+    23.067480280587915,
+    22.904142970219254
+   ],
+   "decode_tok_per_s": 43.351072064924864,
+   "prefill_tok_per_s": 80346.1994077615,
+   "peak_mem_gb": 1.679330304,
+   "peak_reserved_gb": 1.711276032,
+   "attempts": 1
+  },
+  {
+   "method": "fsq",
+   "cache": "dynamic",
+   "context": 2048,
+   "prompt_len": 2015,
+   "batch": 8,
+   "cache_gb": 1.879048192,
+   "ttft_ms": 101.25664505176246,
+   "tpot_ms": 23.39941122045275,
+   "ttft_ms_samples": [
+    101.25664505176246,
+    101.23331192880869,
+    101.31237399764359
+   ],
+   "tpot_ms_samples": [
+    23.321591812418774,
+    23.39941122045275,
+    23.414622723066714
+   ],
+   "decode_tok_per_s": 341.8889443255492,
+   "prefill_tok_per_s": 159199.42826230757,
+   "peak_mem_gb": 3.65543936,
+   "peak_reserved_gb": 4.208984064,
+   "attempts": 1
+  },
+  {
+   "method": "fsq",
+   "cache": "dynamic",
+   "context": 2048,
+   "prompt_len": 2015,
+   "batch": 32,
+   "cache_gb": 7.516192768,
+   "ttft_ms": 388.9907749835402,
+   "tpot_ms": 24.60474228428211,
+   "ttft_ms_samples": [
+    389.0636791475117,
+    388.9907749835402,
+    388.9630869962275
+   ],
+   "tpot_ms_samples": [
+    24.78798340598587,
+    24.56290616100887,
+    24.60474228428211
+   ],
+   "decode_tok_per_s": 1300.5622912149784,
+   "prefill_tok_per_s": 165762.28575787798,
+   "peak_mem_gb": 10.485922816,
+   "peak_reserved_gb": 13.172211712,
+   "attempts": 1
+  },
+  {
+   "method": "fsq",
+   "cache": "dynamic",
+   "context": 8192,
+   "prompt_len": 8159,
+   "batch": 1,
+   "cache_gb": 0.939524096,
+   "ttft_ms": 57.993726106360555,
+   "tpot_ms": 23.014881277049426,
+   "ttft_ms_samples": [
+    57.98369995318353,
+    57.993726106360555,
+    58.02996503189206
+   ],
+   "tpot_ms_samples": [
+    23.057391626934987,
+    23.014881277049426,
+    22.987788841419388
+   ],
+   "decode_tok_per_s": 43.450148100359996,
+   "prefill_tok_per_s": 140687.63205586042,
+   "peak_mem_gb": 2.529891328,
+   "peak_reserved_gb": 2.71581184,
+   "attempts": 1
+  },
+  {
+   "method": "fsq",
+   "cache": "dynamic",
+   "context": 8192,
+   "prompt_len": 8159,
+   "batch": 8,
+   "cache_gb": 7.516192768,
+   "ttft_ms": 445.1410190667957,
+   "tpot_ms": 23.151562410930637,
+   "ttft_ms_samples": [
+    445.0551690533757,
+    445.1410190667957,
+    445.14726498164237
+   ],
+   "tpot_ms_samples": [
+    23.10120231413748,
+    23.151562410930637,
+    23.177145754743833
+   ],
+   "decode_tok_per_s": 345.54903284725737,
+   "prefill_tok_per_s": 146632.18441840698,
+   "peak_mem_gb": 10.60168192,
+   "peak_reserved_gb": 12.513705984,
+   "attempts": 1
+  },
+  {
+   "method": "fsq",
+   "cache": "dynamic",
+   "context": 8192,
+   "prompt_len": 8159,
+   "batch": 32,
+   "cache_gb": 30.064771072,
+   "ttft_ms": 1759.4305239617825,
+   "tpot_ms": 73.16164921940072,
+   "ttft_ms_samples": [
+    1764.4492478575557,
+    1757.2389910928905,
+    1759.4305239617825
+   ],
+   "tpot_ms_samples": [
+    73.16138062742539,
+    73.16836390964454,
+    73.16164921940072
+   ],
+   "decode_tok_per_s": 437.3876250935356,
+   "prefill_tok_per_s": 148393.46961657648,
+   "peak_mem_gb": 38.27380992,
+   "peak_reserved_gb": 49.027219456,
+   "attempts": 1
+  },
+  {
+   "method": "fsq",
+   "cache": "dynamic",
+   "context": 32768,
+   "prompt_len": 32735,
+   "batch": 1,
+   "cache_gb": 3.758096384,
+   "ttft_ms": 317.5050138961524,
+   "tpot_ms": 23.257963126525283,
+   "ttft_ms_samples": [
+    317.79049383476377,
+    317.36439978703856,
+    317.5050138961524
+   ],
+   "tpot_ms_samples": [
+    23.257963126525283,
+    23.258943190739956,
+    23.1288764407509
+   ],
+   "decode_tok_per_s": 42.99602654625926,
+   "prefill_tok_per_s": 103100.73405866518,
+   "peak_mem_gb": 6.015835136,
+   "peak_reserved_gb": 6.622806016,
+   "attempts": 1
+  },
+  {
+   "method": "fsq",
+   "cache": "dynamic",
+   "context": 32768,
+   "prompt_len": 32735,
+   "batch": 8,
+   "cache_gb": 30.064771072,
+   "ttft_ms": 2594.683445058763,
+   "tpot_ms": 72.39168647356564,
+   "ttft_ms_samples": [
+    2592.55028096959,
+    2594.683445058763,
+    2596.7656979337335
+   ],
+   "tpot_ms_samples": [
+    72.39168647356564,
+    72.39067178306868,
+    72.41631206125021
+   ],
+   "decode_tok_per_s": 110.50992717128173,
+   "prefill_tok_per_s": 100929.4603928338,
+   "peak_mem_gb": 38.399120384,
+   "peak_reserved_gb": 45.9800576,
+   "attempts": 1
+  },
+  {
+   "method": "fsq",
+   "cache": "dynamic",
+   "context": 32768,
+   "prompt_len": 32735,
+   "batch": 32,
+   "cache_gb": 120.259084288,
+   "error": "out of memory",
+   "oom_detail": "CUDA out of memory. Tried to allocate 2.00 GiB. GPU 0 has a total capacity of 178.36 GiB of which 367.19 MiB is free. Including non-PyTorch memory, this process has 177.99 GiB memory in use. Of the allocated memory 113.19 GiB is allocated by PyTorch, and 63.97 GiB is reserved by PyTorch but unallocated. If reserved but unallocated memory is large try setting PYTORCH_CUDA_ALLOC_CONF=expandable_segm",
+   "oom_stage": "warm-up",
+   "oom_after_repeats": 0,
+   "attempts": 2
+  },
+  {
+   "method": "tpq",
+   "cache": "prealloc",
+   "context": 2048,
+   "prompt_len": 2015,
+   "batch": 1,
+   "cache_gb": 0.234881024,
+   "ttft_ms": 47.82204609364271,
+   "tpot_ms": 27.53636083798483,
+   "ttft_ms_samples": [
+    47.806528862565756,
+    47.82204609364271,
+    47.8456059936434
+   ],
+   "tpot_ms_samples": [
+    27.543285250430927,
+    27.53636083798483,
+    27.457900185254402
+   ],
+   "decode_tok_per_s": 36.3156194053267,
+   "prefill_tok_per_s": 42135.3782323393,
+   "peak_mem_gb": 2.925052928,
+   "peak_reserved_gb": 3.539992576,
+   "attempts": 1
+  },
+  {
+   "method": "tpq",
+   "cache": "prealloc",
+   "context": 2048,
+   "prompt_len": 2015,
+   "batch": 8,
+   "cache_gb": 1.879048192,
+   "ttft_ms": 341.92643011920154,
+   "tpot_ms": 28.120441907958593,
+   "ttft_ms_samples": [
+    341.9492298271507,
+    341.92643011920154,
+    341.914540855214
+   ],
+   "tpot_ms_samples": [
+    28.120441907958593,
+    28.284154810535256,
+    28.05403393722372
+   ],
+   "decode_tok_per_s": 284.4905505462862,
+   "prefill_tok_per_s": 47144.64452011003,
+   "peak_mem_gb": 4.755846144,
+   "peak_reserved_gb": 5.846859776,
+   "attempts": 1
+  },
+  {
+   "method": "tpq",
+   "cache": "prealloc",
+   "context": 2048,
+   "prompt_len": 2015,
+   "batch": 32,
+   "cache_gb": 7.516192768,
+   "ttft_ms": 1349.4153891224414,
+   "tpot_ms": 30.00820677698357,
+   "ttft_ms_samples": [
+    1349.4404251687229,
+    1349.4153891224414,
+    1349.3792400695384
+   ],
+   "tpot_ms_samples": [
+    30.00820677698357,
+    30.147464560286608,
+    29.96437137335306
+   ],
+   "decode_tok_per_s": 1066.3749499534956,
+   "prefill_tok_per_s": 47783.65544054819,
+   "peak_mem_gb": 10.985233408,
+   "peak_reserved_gb": 16.11661312,
+   "attempts": 1
+  },
+  {
+   "method": "tpq",
+   "cache": "prealloc",
+   "context": 8192,
+   "prompt_len": 8159,
+   "batch": 1,
+   "cache_gb": 0.939524096,
+   "ttft_ms": 181.3558042049408,
+   "tpot_ms": 27.485597151098773,
+   "ttft_ms_samples": [
+    181.3558042049408,
+    181.39254883863032,
+    181.3452870119363
+   ],
+   "tpot_ms_samples": [
+    27.485597151098773,
+    27.406026754761115,
+    27.496475719090085
+   ],
+   "decode_tok_per_s": 36.382691432993795,
+   "prefill_tok_per_s": 44988.910257208736,
+   "peak_mem_gb": 3.721434112,
+   "peak_reserved_gb": 4.039114752,
+   "attempts": 1
+  },
+  {
+   "method": "tpq",
+   "cache": "prealloc",
+   "context": 8192,
+   "prompt_len": 8159,
+   "batch": 8,
+   "cache_gb": 7.516192768,
+   "ttft_ms": 1417.1755709685385,
+   "tpot_ms": 28.32803496858105,
+   "ttft_ms_samples": [
+    1417.156734969467,
+    1417.1755709685385,
+    1417.2026577871293
+   ],
+   "tpot_ms_samples": [
+    28.32803496858105,
+    28.423308598576114,
+    28.147044438810553
+   ],
+   "decode_tok_per_s": 282.4057513651368,
+   "prefill_tok_per_s": 46057.8077530586,
+   "peak_mem_gb": 11.000566784,
+   "peak_reserved_gb": 14.23966208,
+   "attempts": 1
+  },
+  {
+   "method": "tpq",
+   "cache": "prealloc",
+   "context": 8192,
+   "prompt_len": 8159,
+   "batch": 32,
+   "cache_gb": 30.064771072,
+   "ttft_ms": 5640.739427879453,
+   "tpot_ms": 29.824692028341815,
+   "ttft_ms_samples": [
+    5640.739427879453,
+    5632.566119078547,
+    5641.473048133776
+   ],
+   "tpot_ms_samples": [
+    29.792235378408805,
+    29.83675956056686,
+    29.824692028341815
+   ],
+   "decode_tok_per_s": 1072.9364772515014,
+   "prefill_tok_per_s": 46286.13027390842,
+   "peak_mem_gb": 38.633618432,
+   "peak_reserved_gb": 65.280147456,
+   "attempts": 1
+  },
+  {
+   "method": "tpq",
+   "cache": "prealloc",
+   "context": 32768,
+   "prompt_len": 32735,
+   "batch": 1,
+   "cache_gb": 3.758096384,
+   "ttft_ms": 804.775743978098,
+   "tpot_ms": 27.50896637007827,
+   "ttft_ms_samples": [
+    804.775743978098,
+    804.788141977042,
+    804.7451921738684
+   ],
+   "tpot_ms_samples": [
+    27.372421471227426,
+    27.62741568585625,
+    27.50896637007827
+   ],
+   "decode_tok_per_s": 36.35178387101117,
+   "prefill_tok_per_s": 40675.92772886913,
+   "peak_mem_gb": 6.857083904,
+   "peak_reserved_gb": 8.487174144,
+   "attempts": 1
+  },
+  {
+   "method": "tpq",
+   "cache": "prealloc",
+   "context": 32768,
+   "prompt_len": 32735,
+   "batch": 8,
+   "cache_gb": 30.064771072,
+   "ttft_ms": 6505.7984120212495,
+   "tpot_ms": 28.251901974726934,
+   "ttft_ms_samples": [
+    6505.697933956981,
+    6509.695212123916,
+    6505.7984120212495
+   ],
+   "tpot_ms_samples": [
+    28.133843254181556,
+    28.436394684831612,
+    28.251901974726934
+   ],
+   "decode_tok_per_s": 283.16677606897025,
+   "prefill_tok_per_s": 40253.32225420707,
+   "peak_mem_gb": 38.668663808,
+   "peak_reserved_gb": 54.309945344,
+   "attempts": 1
+  },
+  {
+   "method": "tpq",
+   "cache": "prealloc",
+   "context": 32768,
+   "prompt_len": 32735,
+   "batch": 32,
+   "cache_gb": 120.259084288,
+   "error": "out of memory",
+   "oom_detail": "CUDA out of memory. Tried to allocate 5.99 GiB. GPU 0 has a total capacity of 178.36 GiB of which 4.15 GiB is free. Including non-PyTorch memory, this process has 174.20 GiB memory in use. Of the allocated memory 107.51 GiB is allocated by PyTorch, and 65.86 GiB is reserved by PyTorch but unallocated. If reserved but unallocated memory is large try setting PYTORCH_CUDA_ALLOC_CONF=expandable_segmen",
+   "oom_stage": "warm-up",
+   "oom_after_repeats": 0,
+   "attempts": 2
+  },
+  {
+   "method": "tpq",
+   "cache": "dynamic",
+   "context": 2048,
+   "prompt_len": 2015,
+   "batch": 1,
+   "cache_gb": 0.234881024,
+   "ttft_ms": 48.4292081091553,
+   "tpot_ms": 26.980219467077404,
+   "ttft_ms_samples": [
+    48.427509143948555,
+    48.43389010056853,
+    48.4292081091553
+   ],
+   "tpot_ms_samples": [
+    26.980219467077404,
+    26.97432933928212,
+    27.29651268600719
+   ],
+   "decode_tok_per_s": 37.0641907201774,
+   "prefill_tok_per_s": 41607.122616136156,
+   "peak_mem_gb": 2.921741312,
+   "peak_reserved_gb": 3.296722944,
+   "attempts": 1
+  },
+  {
+   "method": "tpq",
+   "cache": "dynamic",
+   "context": 2048,
+   "prompt_len": 2015,
+   "batch": 8,
+   "cache_gb": 1.879048192,
+   "ttft_ms": 346.8116270378232,
+   "tpot_ms": 28.27693612925941,
+   "ttft_ms_samples": [
+    346.8116270378232,
+    346.8486510682851,
+    346.7890680767596
+   ],
+   "tpot_ms_samples": [
+    28.477223248046357,
+    28.204421592818107,
+    28.27693612925941
+   ],
+   "decode_tok_per_s": 282.9160826841506,
+   "prefill_tok_per_s": 46480.56392365979,
+   "peak_mem_gb": 4.727026688,
+   "peak_reserved_gb": 5.309988864,
+   "attempts": 1
+  },
+  {
+   "method": "tpq",
+   "cache": "dynamic",
+   "context": 2048,
+   "prompt_len": 2015,
+   "batch": 32,
+   "cache_gb": 7.516192768,
+   "ttft_ms": 1369.3218340631574,
+   "tpot_ms": 29.27094178448897,
+   "ttft_ms_samples": [
+    1369.3218340631574,
+    1369.2431680392474,
+    1369.3618180695921
+   ],
+   "tpot_ms_samples": [
+    29.181373625760898,
+    29.27094178448897,
+    29.388287526671775
+   ],
+   "decode_tok_per_s": 1093.2343836287903,
+   "prefill_tok_per_s": 47089.00303493297,
+   "peak_mem_gb": 10.871266304,
+   "peak_reserved_gb": 11.903434752,
+   "attempts": 1
+  },
+  {
+   "method": "tpq",
+   "cache": "dynamic",
+   "context": 8192,
+   "prompt_len": 8159,
+   "batch": 1,
+   "cache_gb": 0.939524096,
+   "ttft_ms": 184.11020189523697,
+   "tpot_ms": 27.097396094177384,
+   "ttft_ms_samples": [
+    184.12891612388194,
+    184.10557485185564,
+    184.11020189523697
+   ],
+   "tpot_ms_samples": [
+    27.023723465390503,
+    27.141022655996494,
+    27.097396094177384
+   ],
+   "decode_tok_per_s": 36.903914919517945,
+   "prefill_tok_per_s": 44315.84950758276,
+   "peak_mem_gb": 3.71785216,
+   "peak_reserved_gb": 4.039114752,
+   "attempts": 1
+  },
+  {
+   "method": "tpq",
+   "cache": "dynamic",
+   "context": 8192,
+   "prompt_len": 8159,
+   "batch": 8,
+   "cache_gb": 7.516192768,
+   "ttft_ms": 1437.1534038800746,
+   "tpot_ms": 27.87155978148803,
+   "ttft_ms_samples": [
+    1437.2794860973954,
+    1437.1433251071721,
+    1437.1534038800746
+   ],
+   "tpot_ms_samples": [
+    28.03761209361255,
+    27.87155978148803,
+    27.717589378880803
+   ],
+   "decode_tok_per_s": 287.03093987992406,
+   "prefill_tok_per_s": 45417.559339021485,
+   "peak_mem_gb": 10.97048576,
+   "peak_reserved_gb": 11.834228736,
+   "attempts": 1
+  },
+  {
+   "method": "tpq",
+   "cache": "dynamic",
+   "context": 8192,
+   "prompt_len": 8159,
+   "batch": 32,
+   "cache_gb": 30.064771072,
+   "ttft_ms": 5716.296904953197,
+   "tpot_ms": 74.78334071493009,
+   "ttft_ms_samples": [
+    5717.975466977805,
+    5715.738476021215,
+    5716.296904953197
+   ],
+   "tpot_ms_samples": [
+    74.78334071493009,
+    74.81438293325482,
+    74.77787091193022
+   ],
+   "decode_tok_per_s": 427.90278816216846,
+   "prefill_tok_per_s": 45674.32453933002,
+   "peak_mem_gb": 38.514736128,
+   "peak_reserved_gb": 51.948552192,
+   "attempts": 1
+  },
+  {
+   "method": "tpq",
+   "cache": "dynamic",
+   "context": 32768,
+   "prompt_len": 32735,
+   "batch": 1,
+   "cache_gb": 3.758096384,
+   "ttft_ms": 815.2597970329225,
+   "tpot_ms": 27.31920218502637,
+   "ttft_ms_samples": [
+    815.2597970329225,
+    815.036621177569,
+    815.3848480433226
+   ],
+   "tpot_ms_samples": [
+    27.292862156173214,
+    27.555486558412667,
+    27.31920218502637
+   ],
+   "decode_tok_per_s": 36.604290023816986,
+   "prefill_tok_per_s": 40152.844674957116,
+   "peak_mem_gb": 6.854245376,
+   "peak_reserved_gb": 7.41343232,
+   "attempts": 1
+  },
+  {
+   "method": "tpq",
+   "cache": "dynamic",
+   "context": 32768,
+   "prompt_len": 32735,
+   "batch": 8,
+   "cache_gb": 30.064771072,
+   "ttft_ms": 6583.148393081501,
+   "tpot_ms": 73.55373397149378,
+   "ttft_ms_samples": [
+    6588.265591999516,
+    6576.924602035433,
+    6583.148393081501
+   ],
+   "tpot_ms_samples": [
+    73.44600928627187,
+    73.55373397149378,
+    73.55410637683235
+   ],
+   "decode_tok_per_s": 108.76402281766485,
+   "prefill_tok_per_s": 39780.35802371102,
+   "peak_mem_gb": 38.644988928,
+   "peak_reserved_gb": 47.844425728,
+   "attempts": 1
+  },
+  {
+   "method": "tpq",
+   "cache": "dynamic",
+   "context": 32768,
+   "prompt_len": 32735,
+   "batch": 32,
+   "cache_gb": 120.259084288,
+   "ttft_ms": 26323.32531386055,
+   "tpot_ms": 276.2059706292348,
+   "ttft_ms_samples": [
+    26323.32531386055,
+    26335.115005960688,
+    26305.201208917424
+   ],
+   "tpot_ms_samples": [
+    276.43172578245867,
+    275.96784046909306,
+    276.2059706292348
+   ],
+   "decode_tok_per_s": 115.85556940387511,
+   "prefill_tok_per_s": 39794.36440913596,
+   "peak_mem_gb": 149.667011584,
+   "peak_reserved_gb": 190.528356352,
+   "attempts": 1
+  },
+  {
+   "method": "tasq",
+   "cache": "prealloc",
+   "context": 2048,
+   "prompt_len": 2015,
+   "batch": 1,
+   "cache_gb": 0.234881024,
+   "ttft_ms": 44.052374083548784,
+   "tpot_ms": 32.8030930904788,
+   "ttft_ms_samples": [
+    44.04712398536503,
+    44.052374083548784,
+    44.162597972899675
+   ],
+   "tpot_ms_samples": [
+    32.78595028677955,
+    32.88760130817536,
+    32.8030930904788
+   ],
+   "decode_tok_per_s": 30.484930102224208,
+   "prefill_tok_per_s": 45741.0081049978,
+   "peak_mem_gb": 2.062113792,
+   "peak_reserved_gb": 2.277507072,
+   "attempts": 1
+  },
+  {
+   "method": "tasq",
+   "cache": "prealloc",
+   "context": 2048,
+   "prompt_len": 2015,
+   "batch": 8,
+   "cache_gb": 1.879048192,
+   "ttft_ms": 301.0110629256815,
+   "tpot_ms": 34.87876362487441,
+   "ttft_ms_samples": [
+    301.0264728218317,
+    300.9846801869571,
+    301.0110629256815
+   ],
+   "tpot_ms_samples": [
+    35.19496622175211,
+    34.87876362487441,
+    34.77858403493883
+   ],
+   "decode_tok_per_s": 229.36592839244616,
+   "prefill_tok_per_s": 53552.84899937372,
+   "peak_mem_gb": 5.64246528,
+   "peak_reserved_gb": 7.113539584,
+   "attempts": 1
+  },
+  {
+   "method": "tasq",
+   "cache": "prealloc",
+   "context": 2048,
+   "prompt_len": 2015,
+   "batch": 32,
+   "cache_gb": 7.516192768,
+   "ttft_ms": 1193.5171210207045,
+   "tpot_ms": 35.71593981178012,
+   "ttft_ms_samples": [
+    1193.547585979104,
+    1193.4991050511599,
+    1193.5171210207045
+   ],
+   "tpot_ms_samples": [
+    35.71387649571989,
+    35.81706758996006,
+    35.71593981178012
+   ],
+   "decode_tok_per_s": 895.9585039239399,
+   "prefill_tok_per_s": 54025.19902257978,
+   "peak_mem_gb": 12.417027072,
+   "peak_reserved_gb": 15.881732096,
+   "attempts": 1
+  },
+  {
+   "method": "tasq",
+   "cache": "prealloc",
+   "context": 8192,
+   "prompt_len": 8159,
+   "batch": 1,
+   "cache_gb": 0.939524096,
+   "ttft_ms": 160.27465602383018,
+   "tpot_ms": 32.88329021597747,
+   "ttft_ms_samples": [
+    160.20409297198057,
+    160.32066708430648,
+    160.27465602383018
+   ],
+   "tpot_ms_samples": [
+    32.89605881582247,
+    32.88329021597747,
+    32.74973024963401
+   ],
+   "decode_tok_per_s": 30.410582196367805,
+   "prefill_tok_per_s": 50906.36412775637,
+   "peak_mem_gb": 4.518703616,
+   "peak_reserved_gb": 4.737466368,
+   "attempts": 1
+  },
+  {
+   "method": "tasq",
+   "cache": "prealloc",
+   "context": 8192,
+   "prompt_len": 8159,
+   "batch": 8,
+   "cache_gb": 7.516192768,
+   "ttft_ms": 1254.2867679148912,
+   "tpot_ms": 34.86060581781203,
+   "ttft_ms_samples": [
+    1254.359049955383,
+    1254.2377628851682,
+    1254.2867679148912
+   ],
+   "tpot_ms_samples": [
+    34.86060581781203,
+    34.84755446697818,
+    34.98582597239874
+   ],
+   "decode_tok_per_s": 229.48539798216586,
+   "prefill_tok_per_s": 52039.136240356944,
+   "peak_mem_gb": 12.441081344,
+   "peak_reserved_gb": 14.828961792,
+   "attempts": 1
+  },
+  {
+   "method": "tasq",
+   "cache": "prealloc",
+   "context": 8192,
+   "prompt_len": 8159,
+   "batch": 32,
+   "cache_gb": 30.064771072,
+   "ttft_ms": 5034.084382001311,
+   "tpot_ms": 35.76426993822679,
+   "ttft_ms_samples": [
+    5034.64406193234,
+    5034.084382001311,
+    5027.205086080357
+   ],
+   "tpot_ms_samples": [
+    35.84763227991061,
+    34.31229390844237,
+    35.76426993822679
+   ],
+   "decode_tok_per_s": 894.7477483888653,
+   "prefill_tok_per_s": 51864.0491870746,
+   "peak_mem_gb": 39.607947776,
+   "peak_reserved_gb": 45.805993984,
+   "attempts": 1
+  },
+  {
+   "method": "tasq",
+   "cache": "prealloc",
+   "context": 32768,
+   "prompt_len": 32735,
+   "batch": 1,
+   "cache_gb": 3.758096384,
+   "ttft_ms": 727.82310587354,
+   "tpot_ms": 32.71110778587172,
+   "ttft_ms_samples": [
+    728.0019239988178,
+    727.82310587354,
+    727.7787949424237
+   ],
+   "tpot_ms_samples": [
+    32.75564259092789,
+    32.71110778587172,
+    32.67222974682227
+   ],
+   "decode_tok_per_s": 30.570655281564964,
+   "prefill_tok_per_s": 44976.58804155599,
+   "peak_mem_gb": 7.929459712,
+   "peak_reserved_gb": 8.66123776,
+   "attempts": 1
+  },
+  {
+   "method": "tasq",
+   "cache": "prealloc",
+   "context": 32768,
+   "prompt_len": 32735,
+   "batch": 8,
+   "cache_gb": 30.064771072,
+   "ttft_ms": 5831.473452970386,
+   "tpot_ms": 35.46876590553438,
+   "ttft_ms_samples": [
+    5831.473452970386,
+    5829.243377782404,
+    5840.410463977605
+   ],
+   "tpot_ms_samples": [
+    35.56107500480721,
+    35.387194162467495,
+    35.46876590553438
+   ],
+   "decode_tok_per_s": 225.5505596475156,
+   "prefill_tok_per_s": 44908.03261165595,
+   "peak_mem_gb": 39.652857856,
+   "peak_reserved_gb": 48.043655168,
+   "attempts": 1
+  },
+  {
+   "method": "tasq",
+   "cache": "prealloc",
+   "context": 32768,
+   "prompt_len": 32735,
+   "batch": 32,
+   "cache_gb": 120.259084288,
+   "error": "out of memory",
+   "oom_detail": "CUDA out of memory. Tried to allocate 5.99 GiB. GPU 0 has a total capacity of 178.36 GiB of which 2.47 GiB is free. Including non-PyTorch memory, this process has 175.88 GiB memory in use. Of the allocated memory 103.18 GiB is allocated by PyTorch, and 71.88 GiB is reserved by PyTorch but unallocated. If reserved but unallocated memory is large try setting PYTORCH_CUDA_ALLOC_CONF=expandable_segmen",
+   "oom_stage": "warm-up",
+   "oom_after_repeats": 0,
+   "attempts": 2
+  },
+  {
+   "method": "tasq",
+   "cache": "dynamic",
+   "context": 2048,
+   "prompt_len": 2015,
+   "batch": 1,
+   "cache_gb": 0.234881024,
+   "ttft_ms": 44.60222693160176,
+   "tpot_ms": 32.19152466044761,
+   "ttft_ms_samples": [
+    44.60222693160176,
+    44.6474039927125,
+    44.59355189464986
+   ],
+   "tpot_ms_samples": [
+    32.19152466044761,
+    32.323016559530515,
+    32.12095044000307
+   ],
+   "decode_tok_per_s": 31.06407697516292,
+   "prefill_tok_per_s": 45177.11644958973,
+   "peak_mem_gb": 2.05853184,
+   "peak_reserved_gb": 2.16006656,
+   "attempts": 1
+  },
+  {
+   "method": "tasq",
+   "cache": "dynamic",
+   "context": 2048,
+   "prompt_len": 2015,
+   "batch": 8,
+   "cache_gb": 1.879048192,
+   "ttft_ms": 305.8507670648396,
+   "tpot_ms": 34.24111999629531,
+   "ttft_ms_samples": [
+    305.89805799536407,
+    305.83478207699955,
+    305.8507670648396
+   ],
+   "tpot_ms_samples": [
+    34.49340956285596,
+    33.53352099657059,
+    34.24111999629531
+   ],
+   "decode_tok_per_s": 233.63721749947297,
+   "prefill_tok_per_s": 52705.44244403546,
+   "peak_mem_gb": 5.613400064,
+   "peak_reserved_gb": 6.03979776,
+   "attempts": 1
+  },
+  {
+   "method": "tasq",
+   "cache": "dynamic",
+   "context": 2048,
+   "prompt_len": 2015,
+   "batch": 32,
+   "cache_gb": 7.516192768,
+   "ttft_ms": 1213.5395708028227,
+   "tpot_ms": 35.58486494148383,
+   "ttft_ms_samples": [
+    1213.6759920977056,
+    1213.5395708028227,
+    1213.5246831458062
+   ],
+   "tpot_ms_samples": [
+    35.351539780094754,
+    35.58486494148383,
+    36.1290210930747
+   ],
+   "decode_tok_per_s": 899.2587172277084,
+   "prefill_tok_per_s": 53133.825671084596,
+   "peak_mem_gb": 12.300766208,
+   "peak_reserved_gb": 12.660506624,
+   "attempts": 1
+  },
+  {
+   "method": "tasq",
+   "cache": "dynamic",
+   "context": 8192,
+   "prompt_len": 8159,
+   "batch": 1,
+   "cache_gb": 0.939524096,
+   "ttft_ms": 162.77444688603282,
+   "tpot_ms": 32.1950622528675,
+   "ttft_ms_samples": [
+    162.77828416787088,
+    162.77444688603282,
+    162.75824699550867
+   ],
+   "tpot_ms_samples": [
+    32.63816149410559,
+    32.1950622528675,
+    32.14484171621734
+   ],
+   "decode_tok_per_s": 31.060663655369495,
+   "prefill_tok_per_s": 50124.575178022606,
+   "peak_mem_gb": 4.515594752,
+   "peak_reserved_gb": 4.737466368,
+   "attempts": 1
+  },
+  {
+   "method": "tasq",
+   "cache": "dynamic",
+   "context": 8192,
+   "prompt_len": 8159,
+   "batch": 8,
+   "cache_gb": 7.516192768,
+   "ttft_ms": 1274.3874210864305,
+   "tpot_ms": 32.78966643847525,
+   "ttft_ms_samples": [
+    1274.5421240106225,
+    1274.3874210864305,
+    1274.3088020943105
+   ],
+   "tpot_ms_samples": [
+    32.78966643847525,
+    32.694659843400586,
+    33.022016657923814
+   ],
+   "decode_tok_per_s": 243.9793041204236,
+   "prefill_tok_per_s": 51218.33354597524,
+   "peak_mem_gb": 12.411475456,
+   "peak_reserved_gb": 12.681478144,
+   "attempts": 1
+  },
+  {
+   "method": "tasq",
+   "cache": "dynamic",
+   "context": 8192,
+   "prompt_len": 8159,
+   "batch": 32,
+   "cache_gb": 30.064771072,
+   "ttft_ms": 5089.65363400057,
+   "tpot_ms": 35.3210631001275,
+   "ttft_ms_samples": [
+    5089.65363400057,
+    5088.372566970065,
+    5091.571587137878
+   ],
+   "tpot_ms_samples": [
+    34.52204427594552,
+    35.3210631001275,
+    35.40082124527544
+   ],
+   "decode_tok_per_s": 905.9749959758285,
+   "prefill_tok_per_s": 51297.793283190396,
+   "peak_mem_gb": 39.493390848,
+   "peak_reserved_gb": 45.195722752,
+   "attempts": 1
+  },
+  {
+   "method": "tasq",
+   "cache": "dynamic",
+   "context": 32768,
+   "prompt_len": 32735,
+   "batch": 1,
+   "cache_gb": 3.758096384,
+   "ttft_ms": 738.2697579450905,
+   "tpot_ms": 32.25589528301498,
+   "ttft_ms_samples": [
+    738.3539909496903,
+    738.2697579450905,
+    738.1522268988192
+   ],
+   "tpot_ms_samples": [
+    33.062969843740575,
+    32.25589528301498,
+    31.197344280371908
+   ],
+   "decode_tok_per_s": 31.00208477321574,
+   "prefill_tok_per_s": 44340.16109655503,
+   "peak_mem_gb": 7.925607424,
+   "peak_reserved_gb": 8.66123776,
+   "attempts": 1
+  },
+  {
+   "method": "tasq",
+   "cache": "dynamic",
+   "context": 32768,
+   "prompt_len": 32735,
+   "batch": 8,
+   "cache_gb": 30.064771072,
+   "ttft_ms": 5917.277898872271,
+   "tpot_ms": 34.08222934376681,
+   "ttft_ms_samples": [
+    5916.778628947213,
+    5918.150634039193,
+    5917.277898872271
+   ],
+   "tpot_ms_samples": [
+    32.91122562950477,
+    34.409123967634514,
+    34.08222934376681
+   ],
+   "decode_tok_per_s": 234.72642940427528,
+   "prefill_tok_per_s": 44256.83641627001,
+   "peak_mem_gb": 39.621564416,
+   "peak_reserved_gb": 43.748687872,
+   "attempts": 1
+  },
+  {
+   "method": "tasq",
+   "cache": "dynamic",
+   "context": 32768,
+   "prompt_len": 32735,
+   "batch": 32,
+   "cache_gb": 120.259084288,
+   "error": "out of memory",
+   "oom_detail": "CUDA out of memory. Tried to allocate 2.00 GiB. GPU 0 has a total capacity of 178.36 GiB of which 469.19 MiB is free. Including non-PyTorch memory, this process has 177.89 GiB memory in use. Of the allocated memory 113.08 GiB is allocated by PyTorch, and 63.98 GiB is reserved by PyTorch but unallocated. If reserved but unallocated memory is large try setting PYTORCH_CUDA_ALLOC_CONF=expandable_segm",
+   "oom_stage": "warm-up",
+   "oom_after_repeats": 0,
+   "attempts": 2
+  }
+ ]
+}

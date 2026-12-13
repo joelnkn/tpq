@@ -1,0 +1,123 @@
+{
+ "meta": {
+  "device": "NVIDIA L40S",
+  "torch": "2.15.0+cu132",
+  "batch": 32,
+  "tokens": 2048,
+  "cached_tokens": 65536,
+  "started": "2026-12-09 20:21:19"
+ },
+ "methods": {
+  "tpq-real": {
+   "info": {
+    "method": "tpq-real",
+    "weights": "trained (/home/suryar/orcd/pool/tinyml/kvb/vq_r16_ds4_t1.5e+07_s0_repro/bottleneck.pt)",
+    "bottleneck_params": 88166400,
+    "fast_path": "fused search, bf16 matmuls",
+    "tokens_same_as_reference": "64/64",
+    "cache": "packed codes only; keys and values rebuilt from codes at every decode step",
+    "real_vs_simulated_max_logit_diff": 0.0,
+    "real_vs_simulated_logit_scale": 16.625,
+    "real_vs_simulated_top1_same": "34/34"
+   },
+   "launch_key": "lookup",
+   "launch": {
+    "32,1": 166.16654489189386,
+    "128,1": 162.7861459273845,
+    "512,1": 162.37254301086068,
+    "128,2": 162.55704197101295,
+    "128,4": 163.59649994410574,
+    "512,4": 162.11071400903165
+   },
+   "chunk": {
+    "1024": 223.1019688770175,
+    "2048": 165.79257789999247,
+    "4096": 162.23840112797916,
+    "8192": 164.44614087231457,
+    "16384": 197.55230098962784,
+    "65536": 243.97546285763383
+   },
+   "code_bytes_per_token_per_layer": 256.0,
+   "best_launch": [
+    512,
+    4
+   ],
+   "best_chunk": 4096,
+   "best_ms": 162.23840112797916
+  },
+  "fsq-real": {
+   "info": {
+    "method": "fsq-real",
+    "weights": "trained (/home/suryar/orcd/pool/tinyml/kvb/fsq_r16_t1.5e+07_s0_repro/bottleneck.pt)",
+    "bottleneck_params": 44111872,
+    "fast_path": "bf16 matmuls",
+    "tokens_same_as_reference": "43/64",
+    "cache": "packed codes only; keys and values rebuilt from codes at every decode step",
+    "real_vs_simulated_max_logit_diff": 0.0,
+    "real_vs_simulated_logit_scale": 19.875,
+    "real_vs_simulated_top1_same": "34/34"
+   },
+   "launch_key": "unpack",
+   "launch": {
+    "256,1": 89.07373389229178,
+    "1024,1": 89.37901281751692,
+    "4096,1": 95.47678008675575,
+    "1024,2": 89.33570492081344,
+    "1024,4": 89.2501010093838,
+    "4096,4": 89.40629684366286
+   },
+   "chunk": {
+    "1024": 222.86898805759847,
+    "2048": 110.21025897935033,
+    "4096": 89.2951050773263,
+    "8192": 98.95929996855557,
+    "16384": 134.02645010501146,
+    "65536": 185.35719602368772
+   },
+   "code_bytes_per_token_per_layer": 256.0,
+   "best_launch": [
+    256,
+    1
+   ],
+   "best_chunk": 4096,
+   "best_ms": 89.2951050773263
+  },
+  "tasq-real": {
+   "info": {
+    "method": "tasq-real",
+    "weights": "calibrated (/home/suryar/orcd/pool/tinyml/kvb/tasq_g8b8_s0_repro/tasq.pt)",
+    "fast_path": "fused search for keys and values",
+    "tokens_same_as_reference": "43/64",
+    "cache": "packed codes only; keys and values rebuilt from codes at every decode step",
+    "real_vs_simulated_max_logit_diff": 0.0,
+    "real_vs_simulated_logit_scale": 19.375,
+    "real_vs_simulated_top1_same": "34/34"
+   },
+   "launch_key": "tasq_key",
+   "launch": {
+    "4,1": 82.02075189910829,
+    "8,1": 82.00221904553473,
+    "16,1": 82.38021098077297,
+    "32,1": 84.56774498336017,
+    "8,2": 82.01453601941466,
+    "16,4": 81.98909577913582,
+    "32,4": 81.85912203043699
+   },
+   "chunk": {
+    "1024": 172.10561595857143,
+    "2048": 94.07843905501068,
+    "4096": 83.67093093693256,
+    "8192": 81.84065716341138,
+    "16384": 101.37480404227972,
+    "65536": 112.81994101591408
+   },
+   "code_bytes_per_token_per_layer": 258.0,
+   "best_launch": [
+    32,
+    4
+   ],
+   "best_chunk": 8192,
+   "best_ms": 81.84065716341138
+  }
+ }
+}

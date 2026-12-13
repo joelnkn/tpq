@@ -1,0 +1,230 @@
+{
+ "meta": {
+  "args": {
+   "mode": "prefill",
+   "model": "Qwen/Qwen3-0.6B-Base",
+   "methods": "tasq-real:tasq_bits=10;tasq-real;fsq-real;tpq-real",
+   "baselines": "sdpa-prealloc,sdpa-dynamic,sdpa-legacy,sdpa-legacy-dynamic",
+   "contexts": null,
+   "batches": "1,4,16,64",
+   "steps": 32,
+   "reps": 5,
+   "warmup": 2,
+   "cell_budget": 150.0,
+   "real_prefix": 2048,
+   "check_tile": null,
+   "big": 100000,
+   "ckpt_dir": "/home/suryar/orcd/pool/tinyml/kvb",
+   "run_suffix": "_repro",
+   "tune_file": [
+    "results/kvb/speed/real_tune_l40s.json"
+   ],
+   "out": "results/kvb/speed/protocol_prefill_l40s.json"
+  },
+  "device": "NVIDIA L40S",
+  "torch": "2.15.0+cu132",
+  "contexts": [
+   8192,
+   16384,
+   32768
+  ],
+  "batches": [
+   1,
+   4,
+   16,
+   64
+  ],
+  "started": "2026-12-12 15:39:51"
+ },
+ "methods": {
+  "tasq-real:tasq_bits=10": {
+   "method": "tasq-real",
+   "weights": "calibrated (/home/suryar/orcd/pool/tinyml/kvb/tasq_g8b10_s0_repro/tasq.pt)",
+   "fast_path": "fused search for keys and values",
+   "tokens_same_as_reference": "12/64",
+   "cache": "packed codes only; keys and values rebuilt from codes at every decode step",
+   "real_vs_simulated_max_logit_diff": 0.0,
+   "real_vs_simulated_logit_scale": 20.25,
+   "real_vs_simulated_top1_same": "34/34"
+  },
+  "tasq-real": {
+   "method": "tasq-real",
+   "weights": "calibrated (/home/suryar/orcd/pool/tinyml/kvb/tasq_g8b8_s0_repro/tasq.pt)",
+   "fast_path": "fused search for keys and values",
+   "tokens_same_as_reference": "43/64",
+   "cache": "packed codes only; keys and values rebuilt from codes at every decode step",
+   "real_vs_simulated_max_logit_diff": 0.0,
+   "real_vs_simulated_logit_scale": 19.375,
+   "real_vs_simulated_top1_same": "34/34"
+  },
+  "fsq-real": {
+   "method": "fsq-real",
+   "weights": "trained (/home/suryar/orcd/pool/tinyml/kvb/fsq_r16_t1.5e+07_s0_repro/bottleneck.pt)",
+   "bottleneck_params": 44111872,
+   "fast_path": "bf16 matmuls",
+   "tokens_same_as_reference": "43/64",
+   "cache": "packed codes only; keys and values rebuilt from codes at every decode step",
+   "real_vs_simulated_max_logit_diff": 0.0,
+   "real_vs_simulated_logit_scale": 19.875,
+   "real_vs_simulated_top1_same": "34/34"
+  },
+  "tpq-real": {
+   "method": "tpq-real",
+   "weights": "trained (/home/suryar/orcd/pool/tinyml/kvb/vq_r16_ds4_t1.5e+07_s0_repro/bottleneck.pt)",
+   "bottleneck_params": 88166400,
+   "fast_path": "fused search, bf16 matmuls",
+   "tokens_same_as_reference": "64/64",
+   "cache": "packed codes only; keys and values rebuilt from codes at every decode step",
+   "real_vs_simulated_max_logit_diff": 0.0,
+   "real_vs_simulated_logit_scale": 16.625,
+   "real_vs_simulated_top1_same": "34/34"
+  }
+ },
+ "cells": [
+  {
+   "method": "tasq-real:tasq_bits=10",
+   "context": 8192,
+   "batch": 1,
+   "ms": 6236.0247519100085,
+   "sdpa_ms": 124.53997851116583,
+   "sdpa_before_after_ms": [
+    123.47722100093961,
+    125.60273602139205
+   ],
+   "overhead": 49.07247332510908
+  },
+  {
+   "method": "tasq-real:tasq_bits=10",
+   "context": 16384,
+   "batch": 1,
+   "ms": 12710.212232079357,
+   "sdpa_ms": 374.8073885217309,
+   "sdpa_before_after_ms": [
+    372.5056879920885,
+    377.1090890513733
+   ],
+   "overhead": 32.91131717602849
+  },
+  {
+   "method": "tasq-real:tasq_bits=10",
+   "context": 32768,
+   "batch": 1,
+   "ms": 25900.896498002112,
+   "sdpa_ms": 1113.4720710106194,
+   "sdpa_before_after_ms": [
+    1108.4033920196816,
+    1118.5407500015572
+   ],
+   "overhead": 22.26137958224108
+  },
+  {
+   "method": "tasq-real",
+   "context": 8192,
+   "batch": 1,
+   "ms": 170.36565497983247,
+   "sdpa_ms": 124.49997995281592,
+   "sdpa_before_after_ms": [
+    123.47722100093961,
+    125.52273890469223
+   ],
+   "overhead": 0.3683990555211263
+  },
+  {
+   "method": "tasq-real",
+   "context": 16384,
+   "batch": 1,
+   "ms": 492.521162959747,
+   "sdpa_ms": 375.559700478334,
+   "sdpa_before_after_ms": [
+    372.5056879920885,
+    378.61371296457946
+   ],
+   "overhead": 0.31143240963405905
+  },
+  {
+   "method": "tasq-real",
+   "context": 32768,
+   "batch": 1,
+   "ms": 1400.078985025175,
+   "sdpa_ms": 1114.4566785078496,
+   "sdpa_before_after_ms": [
+    1108.4033920196816,
+    1120.5099649960175
+   ],
+   "overhead": 0.2562883887956473
+  },
+  {
+   "method": "fsq-real",
+   "context": 8192,
+   "batch": 1,
+   "ms": 127.758948947303,
+   "sdpa_ms": 124.50930650811642,
+   "sdpa_before_after_ms": [
+    123.47722100093961,
+    125.54139201529324
+   ],
+   "overhead": 0.026099594723666186
+  },
+  {
+   "method": "fsq-real",
+   "context": 16384,
+   "batch": 1,
+   "ms": 382.08359805867076,
+   "sdpa_ms": 375.8962884894572,
+   "sdpa_before_after_ms": [
+    372.5056879920885,
+    379.28688898682594
+   ],
+   "overhead": 0.016460150734866952
+  },
+  {
+   "method": "fsq-real",
+   "context": 32768,
+   "batch": 1,
+   "ms": 1129.7765229828656,
+   "sdpa_ms": 1114.6819590358064,
+   "sdpa_before_after_ms": [
+    1108.4033920196816,
+    1120.960526051931
+   ],
+   "overhead": 0.013541588095779211
+  },
+  {
+   "method": "tpq-real",
+   "context": 8192,
+   "batch": 1,
+   "ms": 142.36910094041377,
+   "sdpa_ms": 124.50934201478958,
+   "sdpa_before_after_ms": [
+    123.47722100093961,
+    125.54146302863955
+   ],
+   "overhead": 0.14344111563534523
+  },
+  {
+   "method": "tpq-real",
+   "context": 16384,
+   "batch": 1,
+   "ms": 409.1398859163746,
+   "sdpa_ms": 374.79147349949926,
+   "sdpa_before_after_ms": [
+    372.5056879920885,
+    377.07725900691
+   ],
+   "overhead": 0.09164672850253952
+  },
+  {
+   "method": "tpq-real",
+   "context": 32768,
+   "batch": 1,
+   "ms": 1190.8509969944134,
+   "sdpa_ms": 1114.9305169819854,
+   "sdpa_before_after_ms": [
+    1108.4033920196816,
+    1121.4576419442892
+   ],
+   "overhead": 0.06809436001262004
+  }
+ ],
+ "summary": {}
+}
