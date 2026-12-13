@@ -1,0 +1,138 @@
+{
+ "meta": {
+  "device": "NVIDIA L40S",
+  "torch": "2.15.0+cu132",
+  "batch": 32,
+  "tokens": 2048,
+  "cached_tokens": 65536,
+  "nll": "C4 validation, 16 x 256 tokens after a 512-token prompt",
+  "started": "2026-12-10 18:51:30"
+ },
+ "methods": {
+  "fsq": {
+   "info": {
+    "method": "fsq-pool",
+    "weights": "trained (/home/suryar/orcd/pool/tinyml/kvb/fsq_r16_t1.5e+07_s0_repro/bottleneck.pt)",
+    "bottleneck_params": 44111872,
+    "fast_path": "bf16 matmuls",
+    "tokens_same_as_reference": "43/64",
+    "cache": "packed codes only; scores streamed from rebuilt key chunks, values pooled then decoded",
+    "real_vs_simulated_max_logit_diff": 1.28125,
+    "real_vs_simulated_logit_scale": 19.875,
+    "real_vs_simulated_top1_same": "34/34"
+   },
+   "nll": {
+    "prealloc": 3.169793990800077,
+    "codes": 3.169793990800077,
+    "codes-pool": 3.1696765388112347
+   },
+   "nll_dense_minus_simulated": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "nll_streamed_minus_simulated": [
+    -0.00011745198884227648,
+    -0.004579827425037664,
+    0.004210469556473305
+   ],
+   "ms": {
+    "key: latent": 3.1843020115047693,
+    "key: + decoder (key half)": 12.650782009586692,
+    "key: + k_norm": 48.88049513101578,
+    "key: + RoPE": 69.2375679500401,
+    "value: decode (latent + value half)": 12.47067004442215,
+    "value: + weighted sum": 15.278426930308342,
+    "key: + scores, torch ops (whole key path)": 72.43579998612404,
+    "key: fused kernel (whole key path)": 15.851411037147045,
+    "value: pooled, torch ops (latents to memory)": 10.956238955259323,
+    "value: pooled, fused kernel (whole value path)": 4.1954698972404,
+    "reference: attention on dense K/V, no rebuild": 10.189431952312589,
+    "step: dense (rebuild + attention)": 107.53326513804495,
+    "step: streamed (scores + pooled values)": 20.53411304950714
+   }
+  },
+  "tpq": {
+   "info": {
+    "method": "tpq-pool",
+    "weights": "trained (/home/suryar/orcd/pool/tinyml/kvb/vq_r16_ds4_t1.5e+07_s0_repro/bottleneck.pt)",
+    "bottleneck_params": 88166400,
+    "fast_path": "fused search, bf16 matmuls",
+    "tokens_same_as_reference": "64/64",
+    "cache": "packed codes only; scores streamed from rebuilt key chunks, values pooled then decoded",
+    "real_vs_simulated_max_logit_diff": 2.2265625,
+    "real_vs_simulated_logit_scale": 16.625,
+    "real_vs_simulated_top1_same": "33/34"
+   },
+   "nll": {
+    "prealloc": 2.9967556577660197,
+    "codes": 2.9967556577660197,
+    "codes-pool": 2.990685698493458
+   },
+   "nll_dense_minus_simulated": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "nll_streamed_minus_simulated": [
+    -0.006069959272561931,
+    -0.014854047745548814,
+    0.0027428990040260347
+   ],
+   "ms": {
+    "key: latent": 5.764724919572473,
+    "key: + decoder (key half)": 25.492114946246147,
+    "key: + k_norm": 82.69958687014878,
+    "key: + RoPE": 109.97366905212402,
+    "value: decode (latent + value half)": 25.53410897962749,
+    "value: + weighted sum": 27.554458938539028,
+    "key: + scores, torch ops (whole key path)": 111.95072694681585,
+    "key: fused kernel (whole key path)": 28.593953931704164,
+    "value: pooled, torch ops (latents to memory)": 11.95047004148364,
+    "value: pooled, fused kernel (whole value path)": 9.640218922868371,
+    "reference: attention on dense K/V, no rebuild": 10.192473884671926,
+    "step: dense (rebuild + attention)": 138.16035306081176,
+    "step: streamed (scores + pooled values)": 38.63630094565451
+   }
+  },
+  "tasq": {
+   "info": {
+    "method": "tasq-pool",
+    "weights": "calibrated (/home/suryar/orcd/pool/tinyml/kvb/tasq_g8b8_s0_repro/tasq.pt)",
+    "fast_path": "fused search for keys and values",
+    "tokens_same_as_reference": "43/64",
+    "cache": "packed codes only; scores streamed from rebuilt key chunks, values summed a chunk at a time",
+    "real_vs_simulated_max_logit_diff": 2.30859375,
+    "real_vs_simulated_logit_scale": 19.375,
+    "real_vs_simulated_top1_same": "29/34"
+   },
+   "nll": {
+    "prealloc": 3.5413626932480327,
+    "codes": 3.5413626932480327,
+    "codes-pool": 3.5433298888846707
+   },
+   "nll_dense_minus_simulated": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "nll_streamed_minus_simulated": [
+    0.0019671956366380527,
+    -0.009358937013003298,
+    0.01312367493610437
+   ],
+   "ms": {
+    "key: codeword, un-permute, rescale + RoPE": 66.87993695959449,
+    "value: decode (codeword lookup)": 6.136768963187933,
+    "value: + weighted sum": 10.16149204224348,
+    "key: + scores, torch ops (whole key path)": 71.92320609465241,
+    "key: fused kernel (whole key path)": 5.41500118561089,
+    "value: pooled, torch ops (latents to memory)": 10.727270971983671,
+    "value: pooled, fused kernel (whole value path)": 1.8494338728487492,
+    "reference: attention on dense K/V, no rebuild": 10.205151047557592,
+    "step: dense (rebuild + attention)": 55.394157068803906,
+    "step: streamed (scores + pooled values)": 8.044737158343196
+   }
+  }
+ }
+}
