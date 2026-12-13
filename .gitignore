@@ -35,4 +35,28 @@ Manu_lab4_quantization.ipynb
 
 # Slurm job logs
 logs/
+
+# Pipeline smoke tests: tiny runs that only check the code path, never cited as results
 results/kvb/*smoke*
+results/kvb_smoke/
+results/**/*smoke*
+
+# Checkpoints and tensor dumps (these live in $KV_POOL, never in git)
+checkpoints/
+*.pt
+*.safetensors
+
+# Half-written result files
+*.json.tmp
+*.tmp
+
+# LaTeX build files (the built main.pdf of each draft is committed)
+paper/**/*.aux
+paper/**/*.bbl
+paper/**/*.blg
+paper/**/*.fls
+paper/**/*.fdb_latexmk
+paper/**/*.synctex.gz
+paper/**/*.out
+paper/**/*.toc
+paper/**/*.xdv
