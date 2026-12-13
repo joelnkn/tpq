@@ -29,6 +29,8 @@ p.add_argument("--L", type=int, default=16)
 p.add_argument("--C", type=int, default=256)
 p.add_argument("--ds", type=int, default=2)
 p.add_argument("--beta", type=float, default=0.25)
+p.add_argument("--key-dec", choices=["free", "band", "commute"], default="free",
+               help="VQ: key half of the decoder. band/commute = per-RoPE-frequency structure (kvcluster/kvb_struct.py)")
 p.add_argument("--freeze-codebook", action="store_true", help="VQ: keep the k-means init codebook fixed during training")
 p.add_argument("--tokens", type=float, default=15e6)
 p.add_argument("--seq-len", type=int, default=1024)
@@ -46,13 +48,14 @@ p.add_argument("--pg19-len", type=int, default=8192)
 p.add_argument("--seed", type=int, default=0)
 p.add_argument("--name")
 p.add_argument("--force", action="store_true")
+p.add_argument("--res-dir", help="where the result JSON goes (default results/kvb); use a separate directory for other base models so results/kvb stays one model")
 a = p.parse_args()
 
 if not a.fp16 and (a.quant is None or a.ratio is None):
     p.error("--quant and --ratio are required unless --fp16")
 name = a.name or ("fp16" if a.fp16 else
                   f"{a.quant}_r{a.ratio:g}" + (f"_ds{a.ds}" if a.quant == "vq" else "") + ("" if a.quant == "pq" else f"_t{a.tokens:g}") + f"_s{a.seed}")
-res_dir = os.path.join(os.path.dirname(__file__), "..", "results", "kvb")
+res_dir = a.res_dir or os.path.join(os.path.dirname(__file__), "..", "results", "kvb")
 os.makedirs(res_dir, exist_ok=True)
 res_path = os.path.join(res_dir, f"{name}.json")
 if os.path.exists(res_path) and not a.force:
@@ -105,7 +108,13 @@ print(f"[kvb] {len(chunks)} x {a.seq_len} tokens packed in {time.time() - t0:.0f
 calib = kvb.collect_inputs(model, chunks, max_tokens=a.calib_tokens)
 
 t0 = time.time()
-bns, errs = kvb.install(model, spec, calib, n_per_update=a.micro_bs * a.seq_len, beta=a.beta, seed=a.seed)
+if a.key_dec != "free":
+    from kvcluster import kvb_struct  # noqa: E402
+    spec["key_dec"] = a.key_dec
+    bns, errs = kvb_struct.install(model, spec, a.key_dec, calib, n_per_update=a.micro_bs * a.seq_len, beta=a.beta,
+                                   seed=a.seed)
+else:
+    bns, errs = kvb.install(model, spec, calib, n_per_update=a.micro_bs * a.seq_len, beta=a.beta, seed=a.seed)
 del calib
 if a.freeze_codebook:
     assert a.quant == "vq", "--freeze-codebook is VQ-only"
@@ -123,6 +132,9 @@ if a.tokens > 0:
     t0 = time.time()
     out["train_log"] = kvb.train(model, chunks, bns, micro_bs=a.micro_bs, accum=a.accum, lr=a.lr, wd=a.wd)
     meta["train_sec"] = time.time() - t0
+if a.key_dec != "free":
+    for bn in bns:      # write the projected key decoder back: the checkpoint is then an ordinary bottleneck state
+        bn.bake()
 if a.tokens > 0 or a.quant == "pq":
     ck_dir = os.path.join(os.environ.get("KV_POOL", "checkpoints"), "kvb", name)
     os.makedirs(ck_dir, exist_ok=True)
