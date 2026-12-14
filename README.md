@@ -15,7 +15,7 @@ git clone https://github.com/joelnkn/tpq.git && cd tpq
 # 2. Check that the code runs: the method and the TaSQ baseline on tiny random models. Any machine, CPU, ~30 s.
 ./reproduce.sh check
 
-# 3. Rerun every experiment the paper uses, from scratch, on the Engaging cluster: ~50 GPU-hours, 43 Slurm jobs.
+# 3. Rerun every experiment the paper uses, from scratch, on the Engaging cluster: ~55 GPU-hours, 45 Slurm jobs.
 source slurm/env.sh && sbatch --wait slurm/sync.sbatch    # once: build the environment on a compute node
 ./reproduce.sh experiments --dry-run                      # preview every job; submits nothing
 ./reproduce.sh experiments                                # submit; the last job reruns step 1 on the new results
@@ -23,7 +23,7 @@ source slurm/env.sh && sbatch --wait slurm/sync.sbatch    # once: build the envi
 
 - **Requirements:** [`uv`](https://docs.astral.sh/uv/) and bash. On Linux, `uv` builds `.venv` from `uv.lock`. On macOS or Windows, where `uv.lock`'s CUDA torch doesn't install, the script makes a temporary CPU environment instead. Step 3 also needs Slurm with GPUs (written for MIT Engaging, partition `mit_normal_gpu`).
 - **Results:** step 1 writes the paper's tables (`results/TABLES.md` for quality, `results/SPEED.md` for speed and memory, LaTeX in `results/tables/`), its figures (`results/figures/`), and `results/kvb/SUMMARY.md` (every comparison, with 95% paired CIs and the outcome of each pre-registered rule).
-- **Step 3 reruns everything the paper uses, from scratch.** Every training, baseline, RULER, figure-data and speed job behind a number in the paper is redone, even though our results are committed. When each job is submitted, our committed result for it moves to `results/kvb/previous/`. The new result takes its place, and the final job rebuilds the tables and figures from the new results only. To compare your rerun with our numbers, run `git diff results/TABLES.md results/SPEED.md results/kvb/SUMMARY.md`, or compare the files in `results/kvb/previous/` directly. If jobs fail or time out partway, `./reproduce.sh experiments --resume` resubmits only the runs that have no result yet.
+- **Step 3 reruns everything the paper uses, from scratch.** Every training, baseline, RULER, figure-data and speed job behind a number in the paper is redone (except three timing items in Section 5.2; see [Caveats](#caveats)), even though our results are committed. When each job is submitted, our committed result for it moves to `results/kvb/previous/`. The new result takes its place, and the final job rebuilds the tables and figures from the new results only. To compare your rerun with our numbers, run `git diff results/TABLES.md results/SPEED.md results/kvb/SUMMARY.md`, or compare the files in `results/kvb/previous/` directly. If jobs fail or time out partway, `./reproduce.sh experiments --resume` resubmits only the runs that have no result yet.
 - **Changing parameters:** every option defaults to the paper's setting, so step 3 can also run your own variants: model, training tokens, learning rate, ratios, seeds, group size, RULER settings, subsets of stages. See [Changing the parameters](#changing-the-parameters) or `./reproduce.sh --help`.
 
 ## Results
@@ -47,11 +47,11 @@ Full tables, with baselines (post-hoc PQ, TaSQ) and ablations: [`results/TABLES.
 |---|---|---|---|
 | `./reproduce.sh` (= `results`) | anywhere | ~1 min CPU | Runs `kvb_report.py`, `paper_tables.py`, `paper_figures.py`, `speed_tables.py`, `plot_train_curves.py`, `kv_error_figures.py` and `codebook_figures.py` on `results/kvb/`. The F8 and codebook figures also need GPU dumps from `$KV_POOL`, which aren't in git; without them, the committed figures are kept. |
 | `./reproduce.sh check` | anywhere | ~30 s CPU | Runs `scripts/kvb_smoke.py` and `scripts/tasq_smoke.py`. |
-| `./reproduce.sh experiments [options]` | Engaging (Slurm) | **~50 GPU-hours** | Submits every run the paper uses as one Slurm dependency graph (below). It ends with a CPU job that runs `./reproduce.sh results`. |
+| `./reproduce.sh experiments [options]` | Engaging (Slurm) | **~55 GPU-hours** | Submits every run the paper uses as one Slurm dependency graph (below). It ends with a CPU job that runs `./reproduce.sh results`. |
 | `./reproduce.sh experiments --dry-run` | anywhere | none | Prints every `sbatch` command, submits nothing. |
 | `./reproduce.sh --help` | anywhere | none | Lists every mode and option. |
 
-What `experiments` submits by default (43 jobs, only what the paper uses):
+What `experiments` submits by default (45 jobs, only what the paper uses):
 
 ```
 prefetch (CPU) ─► smoke (GPU) ─► everything below; a failed smoke test cancels the rest
@@ -62,7 +62,8 @@ prefetch (CPU) ─► smoke (GPU) ─► everything below; a failed smoke test c
    ├─ tasq      TaSQ at ~8/16/32× (F7)                                  ─► RULER@8K for each
    ├─ f6        TPQ 16×, groups of 6, 4,096 codewords (C4 only)
    ├─ viz       codebook / motivation figure data (after the checkpoints it reads)
-   ├─ speed     TTFT, TPOT and memory at 16× on one L40S, 2 jobs (after the 16× checkpoints)
+   ├─ speed     on one L40S, after the 16× checkpoints: TTFT, TPOT and memory (2 jobs), and
+   │            loss and RULER@8k through the reference, kernel and streamed paths (2 jobs)
    └─ report (CPU, after all jobs end): ./reproduce.sh results
 ```
 
@@ -204,6 +205,7 @@ sbatch slurm/jupyter.sbatch               # Jupyter on a GPU node; tunnel comman
 
 ## Caveats
 
+- **Not rerun: three items in the paper's Section 5.2.** Table opt (TPQ with all five optimizations off against all on, the 4.0–4.6× and 2.4–4.5× speedups), Fig. paths (optimizations added one at a time, each bar split into parts) and Fig. sweeps (that split against batch size and context length) came from timing runs whose script and results aren't in this repository. `reproduce.sh` reruns the rest of Section 5.2: the check that the optimizations change only rounding (loss by at most 0.005 nats per token, RULER@8k by 0.002; `results/SPEED.md`). `FAST_TPQ.md` describes each optimization and has earlier stage-by-stage timings (its section 13), which are not the paper's numbers.
 - **Quality runs simulate quantization.** In training and the quality evals, codes are decoded back to floating point inside the forward pass. The speed results use real code caches instead (`FAST_TPQ.md`), and their loss matches the simulated path.
 - **Scope.** One model and a short training budget. Two seeds at 16×, one elsewhere. The confidence intervals resample eval items, not training runs; the second seed (F3) is the check on run-to-run noise.
 - **Group size.** `experiments` runs the main grid with TPQ groups of 4 (`--ds 4`), the outcome of our selection runs recorded in `results/kvb/select_decision.json`. The paper doesn't report the selection runs, so they aren't redone by default; add `--stages select` to redo them (a different outcome only prints a warning).

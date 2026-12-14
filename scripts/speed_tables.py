@@ -9,6 +9,12 @@ Reads two runs of scripts/kvb_ttft_tpot.py on one NVIDIA L40S (the `speed` stage
   results/kvb/speed/ttft_tpot_stage_fsq4_dot_tuned_l40s.json   FSQ with 4 levels (TPQ's latent width), same mode
 TTFT = prompt in to first token; TPOT = mean time per further token over 32 steps; cache and peak in GB.
 A missing file or cell prints as "--"; a cell the GPU can't hold prints as OOM.
+
+Also the Sec. 5.2 check that the optimizations change only rounding (TPQ 16x through the reference path, the
+kernel path and the streamed code cache), from results/kvb_struct/:
+  stream_quality_<run>.json          scripts/kvb_stream_quality.py: teacher-forced loss on C4 / WikiText-2 / PG-19
+  ruler_<run>_loop-{ref,fast,stream}.json   scripts/kvb_ruler.py --loop: RULER@8k through each path
+<run> is vq_r16_ds4_t1.5e+07_s0 (what the `speed` stage writes), else Surya's original _repro run.
 """
 import json
 import os
@@ -35,6 +41,9 @@ METHODS = [
     ("TPQ", POOL, "tpq-pool", P.TPQ, "o", "-"),
 ]
 CELLS = [(2048, 32), (8192, 32), (32768, 16)]
+STRUCT = os.path.join(ROOT, "results", "kvb_struct")
+CHECK_RUNS = ["vq_r16_ds4_t1.5e+07_s0", "vq_r16_ds4_t1.5e+07_s0_repro"]
+PATHS = [("ref", "reference (no optimizations)"), ("fast", "kernel coding path"), ("stream", "streamed code cache (all five)")]
 
 
 def load(name):
@@ -70,6 +79,40 @@ def cell_name(ctx, b):
     return f"{ctx // 1024}k×{b}"
 
 
+def check_lines():
+    """Markdown for the rounding-only check, or a note that its results are missing."""
+    run = next((r for r in CHECK_RUNS if os.path.exists(os.path.join(STRUCT, f"stream_quality_{r}.json"))), None)
+    out = ["", "## The optimizations change only rounding (TPQ 16×)", ""]
+    if run is None:
+        return out + ["Results missing: run the `speed` stage."]
+    sets = json.load(open(os.path.join(STRUCT, f"stream_quality_{run}.json")))["sets"]
+    out += [f"Teacher-forced loss on the last tokens of each window (nats/token), from `stream_quality_{run}.json`. "
+            "Differences are paired, with 95% intervals.", "",
+            "| Set | Reference | Streamed | Streamed − reference | Kernel − reference |", "|---|---|---|---|---|"]
+    worst = 0.0
+    for name, v in sets.items():
+        pr = v["paired_nll_per_token"]
+        f = lambda d: f"{d['diff']:+.4f} [{d['lo']:+.4f}, {d['hi']:+.4f}]"
+        out.append(f"| {name} | {v['ref']['nll']:.4f} | {v['stream']['nll']:.4f} | {f(pr['stream-ref'])} | {f(pr['fast-ref'])} |")
+        worst = max(worst, abs(pr["stream-ref"]["diff"]))
+    ruler = {}
+    for mode, _ in PATHS:
+        p = os.path.join(STRUCT, f"ruler_{run}_loop-{mode}.json")
+        if os.path.exists(p):
+            r = json.load(open(p))["results"]
+            v = [t["8192,none"] for t in r.values() if isinstance(t, dict) and isinstance(t.get("8192,none"), (int, float))
+                 and t["8192,none"] >= 0]
+            ruler[mode] = sum(v) / len(v)
+    out += ["", f"Largest loss change, streamed against reference: {worst:.4f} nats/token.", ""]
+    if ruler:
+        out += ["RULER@8k through the script's own greedy loop (comparable across paths, not with the main table):", "",
+                "| Path | RULER@8k |", "|---|---|"]
+        out += [f"| {label} | {ruler[m]:.4f} |" for m, label in PATHS if m in ruler]
+        if "ref" in ruler and "stream" in ruler:
+            out += ["", f"Streamed − reference: {ruler['stream'] - ruler['ref']:+.4f}."]
+    return out
+
+
 def write_md(rs):
     head = (["Method"] + [f"TTFT (s) {cell_name(*c)}" for c in CELLS] + [f"TPOT (ms) {cell_name(*c)}" for c in CELLS]
             + ["Cache (GB) 8k×32"] + [f"Peak (GB) {cell_name(*c)}" for c in CELLS[1:]])
@@ -78,6 +121,7 @@ def write_md(rs):
              "don't edit by hand. Cells are context length × batch size. OOM: the uncompressed cache doesn't fit.", "",
              "| " + " | ".join(head) + " |", "|" + "---|" * len(head)]
     lines += ["| " + " | ".join(r) + " |" for r in rs]
+    lines += check_lines()
     path = os.path.join(ROOT, "results", "SPEED.md")
     open(path, "w").write("\n".join(lines) + "\n")
     print("wrote", os.path.relpath(path, ROOT))

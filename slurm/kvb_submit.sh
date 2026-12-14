@@ -11,7 +11,8 @@
 #   slurm/kvb_submit.sh posthoc           # F5 (Direct KV-PQ): k-means PQ on the unmodified model's [k;v], at RATIOS; + RULER
 #   slurm/kvb_submit.sh tasq              # F7: TaSQ (published training-free VQ) at ~8/16/32x; + RULER
 #   slurm/kvb_submit.sh f6                # F6: VQ 16x, ds=6, C=4096 (0.4% under budget); C4 only, no RULER (the paper cites BPB)
-#   slurm/kvb_submit.sh speed             # paper Sec. 5.3: TTFT / TPOT / memory at 16x on one L40S (2 jobs)
+#   slurm/kvb_submit.sh speed             # paper Sec. 5.2-5.3: TTFT / TPOT / memory at 16x, and the decode-path
+#                                         #   quality check (loss, RULER) on one L40S (4 jobs)
 #   slurm/kvb_submit.sh extras            # not in the paper: FSQ 4 levels at 32x, TaSQ's published g8b10; + RULER
 #   slurm/kvb_submit.sh f11               # F11: TPQ at FSQ's width (16x, ds=2, C=256), then RULER
 #   slurm/kvb_submit.sh f12               # F12: group size at width 1024 (16x: ds=1 C=4, ds=2 C=16), then RULER
@@ -213,11 +214,12 @@ extras)  # runs from PLAN.md that the paper doesn't use: F1 at 32x, TaSQ's publi
     name="tasq_g8b10_s0$MSFX"
     pair "$name" 3:00:00 "--tasq $POOL/$name/tasq.pt" "${TASQ[@]}" --g 8 --bits 10 --name "$name"
     ;;
-speed)  # paper Sec. 5.3 (Table "speed and memory", Fig. "time per output token"): needs fsq_r16, fsq_r16_L4,
-        # vq_r16_ds4, tasq_g8b8. One L40S each, kernel launch settings from the committed tune files.
+speed)  # paper Sec. 5.3 (Table "speed and memory", Fig. "time per output token") and the rounding check at the end
+        # of Sec. 5.2: needs fsq_r16, fsq_r16_L4, vq_r16_ds4, tasq_g8b8. One L40S each, kernel launch settings
+        # from the committed tune files.
     if [ -z "$PAPER_CONFIG" ]; then echo "speed: written for the paper's runs (default MODEL/TOKENS/LR, no TAG); skipping"; exit; fi
     TT=(python scripts/kvb_ttft_tpot.py --model "$MODEL" --contexts 2048,8192,32768 --batches 1,8,16,32 --caches prealloc
-        --steps 32 --repeats 3 --ratio 16 --ds 4 --tasq-g 8 --tasq-bits 8 --require-trained)
+        --steps 32 --repeats 3 --ratio 16 --ds 4 --tasq-g 8 --tasq-bits 8 --require-trained --ckpt-dir "$POOL")
     out=results/kvb/speed/ttft_tpot_pool_l40s.json
     if [ -f "$out" ] && [ -z "${FORCE:-}" ]; then echo "speed: $out exists; skipping (FORCE=1 to redo)"
     else retire "$out"; echo "speed (uncompressed, TaSQ, FSQ 16, TPQ): $(SB="$SB --gres=gpu:l40s:1" sub kvb-speed 4:00:00 -- \
@@ -226,6 +228,16 @@ speed)  # paper Sec. 5.3 (Table "speed and memory", Fig. "time per output token"
     if [ -f "$out" ] && [ -z "${FORCE:-}" ]; then echo "speed: $out exists; skipping (FORCE=1 to redo)"
     else retire "$out"; echo "speed (FSQ 4 levels): $(SB="$SB --gres=gpu:l40s:1" sub kvb-speed-fsq4 2:00:00 -- \
         "${TT[@]}" --methods fsq-pool --fsq-tag _L4 --tune-file results/kvb/speed/real_tune_l40s_fsq4_dot.json --out "$out")"; fi
+    # Sec. 5.2, last paragraph: the optimizations change only rounding. TPQ 16x through the reference path, the
+    # kernel path and the streamed code cache: teacher-forced loss on C4 / WikiText-2 / PG-19, and RULER@8k.
+    name="vq_r16_ds4_t${T}_s0"; F=(); [ -n "${FORCE:-}" ] && F=(--force)
+    retire "results/kvb_struct/stream_quality_$name.json" results/kvb_struct/ruler_${name}_loop-{ref,fast,stream}.json
+    echo "speed (loss, 3 decode paths): $(SB="$SB --gres=gpu:l40s:1" sub kvb-speed-loss 2:00:00 -- \
+        python scripts/kvb_stream_quality.py --model "$MODEL" $(ckpt "$name") \
+        --tune-file results/kvb/speed/real_tune_l40s.json --res-dir results/kvb_struct ${F[@]+"${F[@]}"})"
+    echo "speed (RULER@8k, 3 decode paths): $(SB="$SB --gres=gpu:l40s:1" sub kvb-speed-ruler 4:00:00 -- \
+        python scripts/kvb_ruler.py --model "$MODEL" $(ckpt "$name") --loop ref,fast,stream \
+        --tune-file results/kvb/speed/real_tune_l40s.json --res-dir results/kvb_struct ${F[@]+"${F[@]}"})"
     ;;
 kverr|sink|viz)
     if [ -z "$PAPER_CONFIG" ]; then echo "$1: written for the paper's runs (default MODEL/TOKENS/LR, no TAG); skipping"; exit; fi
@@ -247,5 +259,5 @@ ruler)
     else n=$(basename "$(dirname "$X")"); sub "kvb-ruler-$n" "$RULER_TIME" -- "${RUL[@]}" --ckpt "$X" --name "$n$RSFX"; fi
     ;;
 *)
-    sed -n 2,37p "$0"; exit 1 ;;
+    sed -n 2,36p "$0"; exit 1 ;;
 esac

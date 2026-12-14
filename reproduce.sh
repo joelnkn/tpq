@@ -7,7 +7,7 @@
 #                                          # ending in a CPU job that runs `./reproduce.sh results`
 #   ./reproduce.sh --help          # this text
 #
-# experiments options (defaults run exactly what the paper uses; ~50 GPU-hours from scratch):
+# experiments options (defaults run exactly what the paper uses; ~55 GPU-hours from scratch):
 #   --stages LIST        comma-separated stages. Default (the paper): smoke,main,followup,posthoc,tasq,f6,viz,speed
 #                        Also available (not in the paper): select,f11,f12,kverr,sink,extras
 #                        Prefetch and the final report always run.
@@ -59,7 +59,7 @@ results)
     py scripts/paper_tables.py
     step "Figures (rate, method) -> results/figures/"
     py scripts/paper_figures.py
-    step "Speed and memory table and figure -> results/SPEED.md, results/tables/speed.tex, results/figures/speed.*"
+    step "Speed and memory table and figure, rounding check -> results/SPEED.md, results/tables/speed.tex, results/figures/speed.*"
     py scripts/speed_tables.py
     step "Training curves -> results/kvb/figures/train_*.png"
     py scripts/plot_train_curves.py
@@ -157,7 +157,7 @@ experiments)
     T=t1.5e+07_s0
     if want viz; then step "Codebook / motivation figure data"
         DEP=$(or_dep kvb-vq_r8_ds2_$T kvb-vq_r16_ds4_$T kvb-vq_r16_ds4_frozen_$T kvb-fsq_r8_$T kvb-pq_r8_s0) $S viz; fi
-    if want speed; then step "Speed and memory at 16x (one L40S per job)"
+    if want speed; then step "Speed and memory at 16x, and the decode-path quality check (one L40S per job)"
         DEP=$(or_dep kvb-fsq_r16_$T kvb-fsq_r16_L4_$T kvb-vq_r16_ds4_$T kvb-tasq_g8b8_s0) $S speed; fi
     if want kverr; then step "F8 K/V error dump"
         DEP=$(or_dep kvb-fsq_r16_$T kvb-vq_r16_ds4_$T kvb-vq_r16_ds4_frozen_$T kvb-pq_r16_s0 kvb-tasq_g8b8_s0) $S kverr; fi
