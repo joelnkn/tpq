@@ -33,13 +33,11 @@ Faithful-to-code detail worth knowing: the key Fisher is taken w.r.t. the k_proj
 from __future__ import annotations
 
 import itertools
-import math
 import time
 
 import numpy as np
 import torch
 import torch.nn as nn
-import torch.nn.functional as F
 
 
 # --------------------------------------------------------------------------- bits

@@ -27,6 +27,10 @@ Prefixes:
 - `sel_*` and `select_decision.json`: the ds = 2 vs 4 selection at 16× (3M tokens).
 - `smoke_*`: pipeline smoke tests. Ignore them.
 
+Suffixes, for runs made with non-default `./reproduce.sh experiments` options (never part of the paper):
+`_<model>` (e.g. `_qwen3-1p7b-base`), `_lr<lr>`, `_<tag>` on the run name, and `_rl<items>` / `_len<tokens>`
+on RULER files. `previous/` (not in git) holds results that a fresh rerun moved aside before redoing them.
+
 ## Fields
 
 Training runs (`scripts/kvb_train.py`):

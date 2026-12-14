@@ -293,15 +293,17 @@ not lower).
 - Tie or loss → part of TPQ's gain at 16–32× is bought with 2× width. Report ds=4's parameter and
   decode-compute cost alongside its gain.
 
-Both runs are covered by the existing code (`kvb_train.py --quant vq --ratio R --ds 2`); no
-submit stage yet. **16× submitted 2026-12-02** (jobs 31415147 / 31415148); 32× not run.
+Both runs are covered by the existing code (`kvb_train.py --quant vq --ratio R --ds 2`); the 16× run
+is the `f11` stage of `slurm/kvb_submit.sh`. **16× submitted 2026-12-02** (jobs 31415147 / 31415148):
+trained (BPB 0.991), RULER not yet in `results/kvb/`. 32× not run.
 
 **F12. Group size at fixed latent width and bits per number (16×).** F6's sweep mixed axes: at 256
 codewords, group size also sets the width. Hold width = 1024 and 2 bits per number; grow codewords with
 the group: groups of 1 (C=4), 2 (C=16), 4 (C=256, main grid), 6 (C=4096, F6). Groups of 1 is a learned
 4-level scalar quantizer; compare with F1's FSQ at 4 levels and the same width (evenly spaced levels).
 Runs `vq_r16_ds1_C4_t1.5e+07_s0`, `vq_r16_ds2_C16_t1.5e+07_s0` (submitted 2026-12-02: train
-31416651 / 31416649, RULER 31416687 / 31416650). Report paired CIs against groups of 4.
+31416651 / 31416649, RULER 31416687 / 31416650; now the `f12` stage). Report paired CIs against groups of 4.
+As of this commit, only `vq_r16_ds2_C16`'s training result is in `results/kvb/` (BPB 0.993).
 
 *Run-to-question map for the group-size and codebook runs.* The byte budget is the only thing all TPQ
 runs share. Within it, group size, codewords per group and latent width (= groups × group size) trade
@@ -309,13 +311,13 @@ off. Each question fixes two of them, so each run answers exactly one question.
 
 | Run (`_t1.5e+07_s0`) | Ratio | Group | Codewords | Latent | Bits / number | Params | Question | Status |
 |---|---|---|---|---|---|---|---|---|
-| `vq_r16_ds1_C4` | 16× | 1 | 4 | 1024 | 2 | 88M | Q1 | running |
-| `vq_r16_ds2_C16` | 16× | 2 | 16 | 1024 | 2 | 88M | Q1 | running |
+| `vq_r16_ds1_C4` | 16× | 1 | 4 | 1024 | 2 | 88M | Q1 | submitted, no result in repo |
+| `vq_r16_ds2_C16` | 16× | 2 | 16 | 1024 | 2 | 88M | Q1 | trained; RULER pending |
 | `vq_r16_ds4` (+ seed 1) | 16× | 4 | 256 | 1024 | 2 | 88M | Q1 (main-grid 16× TPQ) | done |
 | `vq_r16_ds6_C4096` | 16× | 6 | 4,096 | 1020 | 2 | 88M | Q1 (F6) | done |
 | `vq_r8_ds2` | 8× | 2 | 256 | 1024 | 4 | 88M | Q2 (F2) | done |
 | `vq_r8_ds4` | 8× | 4 | 256 | 2048 | 2 | 176M | Q2 (main grid) | done |
-| `vq_r16_ds2` | 16× | 2 | 256 | 512 | 4 | 44M | Q3 (F11) | running |
+| `vq_r16_ds2` | 16× | 2 | 256 | 512 | 4 | 44M | Q3 (F11) | trained; RULER pending |
 | `fsq_r16` | 16× | (1) | 16 levels | 512 | 4 | 44M | Q3 comparison point | done |
 | `vq_r16_ds4_frozen` | 16× | 4 | 256 | 1024 | 2 | 88M | Q4 (F4) | done |
 

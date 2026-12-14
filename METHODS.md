@@ -50,19 +50,19 @@ A quick key to the names. Prior-work summaries are from memory; check the papers
 ## Our methods
 
 1. **Representative key (dropped).** Group tokens by value, and store one value and one key per group. It works only if the keys in the group are similar, which is just merging, or if attention picks one of them, which our probes say doesn't happen. Code: `value_cluster`.
-2. **Per-sequence product VQ of values (scaling runs).** k-means on each sequence's values at prefill, with KIVI keys. Versus KIVI it used 20–38% less memory, with perplexity equal at 1k and 0.4–1.5% worse at 4–8k. It was never compared against a shared codebook, and generated tokens were kept exact. Code: `compose` with `v_mode="vq"`; notebook `kv_vq_scaling.ipynb`.
+2. **Per-sequence product VQ of values (scaling runs).** k-means on each sequence's values at prefill, with KIVI keys. Versus KIVI it used 20–38% less memory, with perplexity equal at 1k and 0.4–1.5% worse at 4–8k. It was never compared against a shared codebook, and generated tokens were kept exact. Code: `compose` with `v_mode="vq"`; notebook `archive/notebooks/kv_vq_scaling.ipynb`.
 3. **Codebook test (done, 2026-11-26, Qwen2.5-0.5B).** Per-sequence vs shared codebook at equal bits, counting the per-sequence table's memory. Generated tokens use the same codebook. No training.
    - **Result: no win for per-sequence.**
      - At 2k, the table costs 2 bits per element and per-sequence loses.
      - At 8k and 1 bit per element, the two tie: wikitext perplexity 12.38 vs 12.43, PG-19 31.3 vs 30.9.
      - A shared codebook calibrated on in-domain text (wikitext train) beats per-sequence outright: 10.75 vs 12.38 at 1 bit, and 8.57 at 2 bits vs 8.59 at 2.5 bits.
    - Per-sequence k-means also took 2–6.5 s per 8k prefill, against 2.5 s for the forward pass, in our unoptimized code.
-   - Code: `vqcmp.py`; notebook `kv_codebook_test.ipynb`; results in `results/codebook_test.json`.
+   - Code: `vqcmp.py`; notebook `archive/notebooks/kv_codebook_test.ipynb`; results in `archive/results/codebook_test.json`.
 4. **Trained discrete vs trained low-rank values (main plan, Colab).** Both arms store values at 32 bits per token per head (fp16 uses 1,024), with LoRA and KL distillation to the original model on C4.
    - **Discrete:** a shared, learned product-VQ table, initialized like CQ.
    - **Low-rank:** a few PCA dims at 2–4 bits, initialized like Palu.
 
-   See `PLAN.md`. Code: `vtrain.py`; notebook `kv_value_training.ipynb`.
+   See `PLAN.md`. Code: `vtrain.py`; notebook `archive/notebooks/kv_value_training.ipynb`.
 5. **Trained KV bottleneck: learned product VQ vs FSQ (current, Engaging, 2026-11-30 →).** This supersedes #4. Pretrained Qwen3-0.6B, frozen. K/V projections replaced by `encoder → quantizer → decoder`, with one code per token per layer, shared by K, V and all heads (as in Transformer-FSQ). Only the bottleneck is trained. FSQ vs learned product VQ at 8, 16 and 32×, plus follow-ups F1–F5 (width control, ds at 8×, second seed, frozen codebook, post-hoc PQ). Plan and rules: `PLAN.md`. Results: `results/kvb/SUMMARY.md`. Code: `kvb.py`.
 
 ## Systems caveats: the trained KV bottleneck (option A, `kvb.py`)

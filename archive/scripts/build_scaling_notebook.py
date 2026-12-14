@@ -1,12 +1,12 @@
 """Build kv_vq_scaling.ipynb: do clustered values keep winning at longer context / bigger models?
 
-usage: python scripts/build_scaling_notebook.py [out.ipynb]
+usage: python archive/scripts/build_scaling_notebook.py [out.ipynb]
 """
 import sys
 
 from nbutil import ROOT, Notebook
 
-OUT = sys.argv[1] if len(sys.argv) > 1 else str(ROOT / "kv_vq_scaling.ipynb")
+OUT = sys.argv[1] if len(sys.argv) > 1 else str(ROOT / "archive" / "notebooks" / "kv_vq_scaling.ipynb")
 nb = Notebook()
 md, code = nb.md, nb.code
 

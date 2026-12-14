@@ -1,13 +1,13 @@
 """Build kv_value_training.ipynb: trained discrete values vs trained low-rank values at equal bits.
 
-usage: python scripts/build_vtrain_notebook.py [out.ipynb]
+usage: python archive/scripts/build_vtrain_notebook.py [out.ipynb]
 Set KV_SMOKE=1 when executing the notebook locally for a tiny end-to-end check.
 """
 import sys
 
 from nbutil import ROOT, Notebook
 
-OUT = sys.argv[1] if len(sys.argv) > 1 else str(ROOT / "kv_value_training.ipynb")
+OUT = sys.argv[1] if len(sys.argv) > 1 else str(ROOT / "archive" / "notebooks" / "kv_value_training.ipynb")
 nb = Notebook()
 md, code = nb.md, nb.code
 

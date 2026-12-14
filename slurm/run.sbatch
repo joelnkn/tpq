@@ -1,7 +1,7 @@
 #!/bin/bash
 # Generic batch job: runs any command inside the project env on one GPU.
 #
-#   sbatch slurm/run.sbatch python scripts/sweep.py configs/qwen15b_pg19_4k.json
+#   sbatch slurm/run.sbatch python scripts/kvb_train.py --quant vq --ratio 16 --ds 4
 #   sbatch --gres=gpu:h200:1 --time=4:00:00 slurm/run.sbatch python my_script.py
 #   sbatch -J vtrain slurm/run.sbatch python -m some.module --flag
 #

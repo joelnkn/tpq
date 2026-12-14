@@ -1,7 +1,7 @@
 [project]
 name = "kvcluster"
 version = "0.1.0"
-description = "Simulate and probe clustered / compressed KV caches in HF causal LMs"
+description = "Trained product quantization (TPQ) vs FSQ for KV-cache compression in HF causal LMs"
 requires-python = ">=3.10"
 dependencies = [
     "torch>=2.2",

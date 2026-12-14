@@ -1,5 +1,5 @@
 import sys, time, torch
-# usage: python scripts/run_probe.py <project_dir> <out_dir> <hf_model_name>
+# usage: python archive/scripts/run_probe.py <project_dir> <out_dir> <hf_model_name>
 sys.path.insert(0, sys.argv[1]); out = sys.argv[2]; name = sys.argv[3]
 import matplotlib; matplotlib.use("Agg")
 import matplotlib.pyplot as plt, pandas as pd

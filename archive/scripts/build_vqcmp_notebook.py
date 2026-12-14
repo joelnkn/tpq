@@ -1,12 +1,12 @@
 """Build kv_codebook_test.ipynb: per-sequence vs shared value codebooks (product VQ), no training.
 
-usage: python scripts/build_vqcmp_notebook.py [out.ipynb]
+usage: python archive/scripts/build_vqcmp_notebook.py [out.ipynb]
 """
 import sys
 
 from nbutil import ROOT, Notebook
 
-OUT = sys.argv[1] if len(sys.argv) > 1 else str(ROOT / "kv_codebook_test.ipynb")
+OUT = sys.argv[1] if len(sys.argv) > 1 else str(ROOT / "archive" / "notebooks" / "kv_codebook_test.ipynb")
 nb = Notebook()
 md, code = nb.md, nb.code
 

@@ -1,12 +1,12 @@
 """Build kv_vq_vs_quant.ipynb: value VQ (our value clustering) vs. scalar KV quantization.
 
-usage: python scripts/build_vq_notebook.py [out.ipynb]
+usage: python archive/scripts/build_vq_notebook.py [out.ipynb]
 """
 import sys
 
 from nbutil import ROOT, Notebook
 
-OUT = sys.argv[1] if len(sys.argv) > 1 else str(ROOT / "kv_vq_vs_quant.ipynb")
+OUT = sys.argv[1] if len(sys.argv) > 1 else str(ROOT / "archive" / "notebooks" / "kv_vq_vs_quant.ipynb")
 nb = Notebook()
 md, code = nb.md, nb.code
 
