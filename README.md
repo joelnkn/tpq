@@ -45,7 +45,7 @@ Full tables, with baselines (post-hoc PQ, TaSQ) and ablations: [`paper/TABLES.md
 
 | Command | Where | Cost | What it does |
 |---|---|---|---|
-| `./reproduce.sh` (= `results`) | anywhere | ~1 min CPU | Runs `kvb_report.py`, `paper_tables.py`, `paper_figures.py`, `plot_train_curves.py`, `kv_error_figures.py` and `codebook_figures.py` on `results/kvb/*.json`. |
+| `./reproduce.sh` (= `results`) | anywhere | ~1 min CPU | Runs `kvb_report.py`, `paper_tables.py`, `paper_figures.py`, `plot_train_curves.py`, `kv_error_figures.py` and `codebook_figures.py` on `results/kvb/*.json`. The F8 and codebook figures also need GPU dumps from `$KV_POOL`, which aren't in git; without them, the committed figures are kept. |
 | `./reproduce.sh check` | anywhere | ~30 s CPU | Runs `scripts/kvb_smoke.py` and `scripts/tasq_smoke.py`. |
 | `./reproduce.sh experiments [options]` | Engaging (Slurm) | **~65 GPU-hours** | Submits the whole study as one Slurm dependency graph (below). It ends with a CPU job that runs `./reproduce.sh results`. |
 | `./reproduce.sh experiments --dry-run` | anywhere | none | Prints every `sbatch` command, submits nothing. |
@@ -102,10 +102,7 @@ Variants have their own run names, so they never overwrite the paper's results, 
 
 To submit one stage by hand, use `slurm/kvb_submit.sh <stage>`. The same parameters are environment variables there, e.g. `TOKENS=3e6 SEEDS="0 1" slurm/kvb_submit.sh main`. There, existing results are skipped unless you set `FORCE=1`. Run it with no arguments for help.
 
-### Where each paper artifact comes from
-
-| Artifact | Made by (CPU, from JSON) | Experiments behind it (`PLAN.md`) |
-|---|---|---|
+---|---|---|
 | Main results table, setup table | `scripts/paper_tables.py` → `paper/tables/{main,setup}.tex` | main grid, F5 post-hoc PQ, F7 TaSQ, F2 (TPQ pairs at 8×) |
 | Ablations table | `scripts/paper_tables.py` → `paper/tables/ablations.tex` | F1 width control, F2, F3 second seed, F4 frozen codebook, F6, F11, F12 |
 | Rate–quality figure, method figure | `scripts/paper_figures.py` → `paper/figures/{rate,method}.*` | main grid, F5, F7 |
