@@ -143,6 +143,11 @@ def metric(runs, name, key, init=False):
     return e["c4"]["bpb"] if key == "c4" else e[key]["ppl"]
 
 
+def bpb(runs, name, init=False):
+    """C4 BPB (used by paper_figures.py)."""
+    return metric(runs, name, "c4", init)
+
+
 METRICS = [("c4", "C4 BPB ↓", min, "{:.3f}"), ("wikitext", "WikiText ppl ↓", min, "{:.1f}"),
            ("pg19", "PG-19 ppl ↓", min, "{:.1f}"), ("ruler", "RULER ↑", max, "{:.3f}")]
 

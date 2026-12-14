@@ -21,9 +21,12 @@ They capture eval noise, not training-run noise (see F3).
 | `tasq_g4b8_s0` | TaSQ (published, training-free) g=4 b=8, 8.0×, seed 0 | 0.9701 | 16.79 | 24.24 | 0.579 | — | — |
 | `tasq_g8b10_s0` | TaSQ (published, training-free) g=8 b=10, 12.7×, seed 0 | 1.0322 | 22.15 | 31.66 | 0.329 | — | — |
 | `tasq_g8b8_s0` | TaSQ (published, training-free) g=8 b=8, 15.9×, seed 0 | 1.1304 | 31.66 | 46.81 | 0.119 | — | — |
+| `vq_r16_ds2_C16_t1.5e+07_s0` | VQ ds=2, 16×, seed 0 | 0.9932 | 19.14 | 32.87 | pending | 1.00 | 14,745 |
+| `vq_r16_ds2_t1.5e+07_s0` | VQ ds=2, 16×, seed 0 | 0.9906 | 20.51 | 39.39 | pending | 0.86 | 8,351 |
 | `vq_r16_ds4_frozen_t1.5e+07_s0` | VQ ds=4, frozen codebook, 16×, seed 0 | 0.9579 | 16.83 | 28.94 | 0.540 | 0.90 | 8,008 |
 | `vq_r16_ds4_t1.5e+07_s0` | VQ ds=4, 16×, seed 0 | 0.9551 | 16.84 | 27.28 | 0.536 | 0.88 | 7,962 |
 | `vq_r16_ds4_t1.5e+07_s1` | VQ ds=4, 16×, seed 1 | 0.9547 | 16.99 | 29.33 | 0.556 | 0.88 | 7,928 |
+| `vq_r16_ds6_C4096_t1.5e+07_s0` | VQ ds=6, 16×, seed 0 | 0.9474 | 15.98 | 27.62 | 0.570 | 0.20 | 1,317 |
 | `vq_r32_ds4_t1.5e+07_s0` | VQ ds=4, 32×, seed 0 | 1.0182 | 23.11 | 45.23 | 0.298 | 0.90 | 11,531 |
 | `vq_r8_ds2_t1.5e+07_s0` | VQ ds=2, 8×, seed 0 | 0.9305 | 15.20 | 24.92 | 0.697 | 0.86 | 5,187 |
 | `vq_r8_ds4_t1.5e+07_s0` | VQ ds=4, 8×, seed 0 | 0.9540 | 16.72 | 26.57 | 0.571 | 0.89 | 4,820 |

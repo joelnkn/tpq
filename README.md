@@ -1,74 +1,213 @@
-# kvcluster
+# kvcluster: Trained Product Quantization (TPQ) for KV-cache compression
 
-Compressed KV caches in Hugging Face causal LMs.
+At 16× and 32× KV-cache compression, a small **trained bottleneck with product quantization (TPQ)** keeps far more of a language model's quality than the same bottleneck with **finite scalar quantization (FSQ)**, given the same bits per token. It also beats the published training-free method TaSQ.
 
-**Current project: Trained Product Quantization (TPQ) vs FSQ for KV-cache compression** (Qwen3-0.6B-Base). In every layer the K/V projections are replaced by `encoder → quantizer → decoder`, and one code per token per layer is cached. Only that module is trained; the two quantizers are compared at equal bits per token.
+## Push-the-button reproduction
 
-Naming: the paper says **TPQ** (trained bottleneck with product quantization), **FSQ** and **post-hoc PQ**. Code, run names and `PLAN.md` still use the older `vq` / `fsq` / `pq` and F1–F10.
+One script, `reproduce.sh`, regenerates everything. Pick the level you need:
 
-| To find | Read |
+```bash
+git clone <this repo> && cd tinyml-prof
+
+# 1. Rebuild every summary, table and figure from the committed results. Any machine, CPU, ~1 min.
+./reproduce.sh
+
+# 2. Check that the code runs: the method and the TaSQ baseline on tiny random models. Any machine, CPU, ~30 s.
+./reproduce.sh check
+
+# 3. Rerun every experiment from scratch on the Engaging cluster: ~65 GPU-hours, 56 Slurm jobs.
+source slurm/env.sh && sbatch --wait slurm/sync.sbatch    # once: build the environment on a compute node
+./reproduce.sh experiments --dry-run                      # preview every job; submits nothing
+./reproduce.sh experiments                                # submit; the last job reruns step 1 on the new results
+```
+
+- **Requirements:** [`uv`](https://docs.astral.sh/uv/) and bash. On Linux, `uv` builds `.venv` from `uv.lock`. On macOS or Windows, where `uv.lock`'s CUDA torch doesn't install, the script makes a temporary CPU environment instead. Step 3 also needs Slurm with GPUs (written for MIT Engaging, partition `mit_normal_gpu`).
+- **Results:** step 1 writes `results/kvb/SUMMARY.md` (every comparison, with 95% paired CIs and the outcome of each pre-registered rule), `paper/TABLES.md`, `paper/tables/*.tex`, `paper/figures/` and `results/kvb/figures/`.
+- **Resubmitting is safe:** step 3 skips runs whose results exist, so on this tree it only redoes what is missing.
+- **Changing parameters:** every option defaults to the paper's setting, so step 3 can also run your own variants: model, training tokens, learning rate, ratios, seeds, group size, RULER settings, subsets of stages. See [Changing the parameters](#changing-the-parameters) or `./reproduce.sh --help`.
+
+## Results
+
+**Setup.** Model: Qwen3-0.6B-Base. In every layer, the K/V projections are replaced by `encoder → quantizer → decoder`, and only one code per token per layer is cached. Only that module is trained (15M C4 tokens, backbone frozen). Both quantizers get identical training and the same bit budget.
+
+| Trained, held-out | 8× | 16× | 32× |
+|---|---|---|---|
+| C4 bits/byte ↓: FSQ / **TPQ** (fp16 model: 0.937) | 0.941 / **0.930** | 1.011 / **0.955** | 1.162 / **1.018** |
+| RULER@8K ↑: FSQ / **TPQ** (fp16 model: 0.750) | 0.642 / **0.697** | 0.365 / **0.536** | 0.144 / **0.298** |
+
+Full tables, with baselines (post-hoc PQ, TaSQ) and ablations: [`paper/TABLES.md`](paper/TABLES.md). Every comparison, with 95% paired CIs: [`results/kvb/SUMMARY.md`](results/kvb/SUMMARY.md).
+
+> **Naming.** The paper says **TPQ**, **FSQ** and **post-hoc PQ**. Code, file names and `PLAN.md` use the older `vq`, `fsq` and `pq`, and number the experiments F1–F13.
+
+---
+
+## `reproduce.sh` in detail
+
+| Command | Where | Cost | What it does |
+|---|---|---|---|
+| `./reproduce.sh` (= `results`) | anywhere | ~1 min CPU | Runs `kvb_report.py`, `paper_tables.py`, `paper_figures.py`, `plot_train_curves.py`, `kv_error_figures.py` and `codebook_figures.py` on `results/kvb/*.json`. |
+| `./reproduce.sh check` | anywhere | ~30 s CPU | Runs `scripts/kvb_smoke.py` and `scripts/tasq_smoke.py`. |
+| `./reproduce.sh experiments [options]` | Engaging (Slurm) | **~65 GPU-hours** | Submits the whole study as one Slurm dependency graph (below). It ends with a CPU job that runs `./reproduce.sh results`. |
+| `./reproduce.sh experiments --dry-run` | anywhere | none | Prints every `sbatch` command, submits nothing. |
+| `./reproduce.sh --help` | anywhere | none | Lists every mode and option. |
+
+What `experiments` submits (56 jobs):
+
+```
+prefetch (CPU) ─► smoke (GPU) ─► everything below; a failed smoke test cancels the rest
+   ├─ select: TPQ group size 2 vs 4 at 16× (3M tokens) ─► decide (records results/kvb/select_decision.json)
+   ├─ main grid: fp16 + {FSQ, TPQ} × {8, 16, 32}×        ─► RULER@8K for each
+   ├─ F1–F4 follow-ups, F5 post-hoc PQ, F6, F7 TaSQ, F11, F12 ─► RULER@8K for each
+   ├─ F8 K/V error dump, F9 fp16-sink eval, codebook-figure data (each after the checkpoints it reads)
+   └─ report (CPU, after all jobs end): ./reproduce.sh results
+```
+
+- **Resubmitting is safe.** A training or RULER run whose result JSON exists exits in seconds. Analysis jobs skip if their output exists (`--force` reruns them).
+- **Watch progress** with `squeue --me`. Job IDs are listed in `logs/reproduce-<timestamp>.jobs`, and each job's log goes to `logs/<jobname>-<id>.out`.
+- **What sits underneath.** `reproduce.sh` calls `slurm/kvb_submit.sh <stage>` once per stage. Each job goes through `slurm/run.sbatch` (one GPU, project environment) and runs one Python script from `scripts/`. Every layer can also be used on its own (see the tutorial below).
+
+### Changing the parameters
+
+Every option defaults to the paper's setting. `./reproduce.sh --help` lists them all.
+
+| Option | Default | What it changes |
+|---|---|---|
+| `--stages LIST` | all | Which parts to submit: `smoke,select,main,followup,posthoc,tasq,f6,f11,f12,analysis`. Prefetch and the final report always run. |
+| `--model NAME` | `Qwen/Qwen3-0.6B-Base` | The Hugging Face model. Shapes come from its config, so any Qwen3-family model works. |
+| `--tokens N` | `15e6` | Training tokens per run. |
+| `--lr X` | `1e-5` | Peak learning rate. |
+| `--ratios LIST` | `8,16,32` | Compression ratios in the main grid and post-hoc PQ. |
+| `--seeds LIST` | `0` | Seeds in the main grid. |
+| `--ds N` | `4` | TPQ group size in the main grid. |
+| `--select-tokens N` | `3e6` | Tokens per group-size selection run. |
+| `--no-ruler`, `--ruler-limit N`, `--ruler-len N` | on, `50`, `8192` | Skip RULER, or change items per task and the context length. |
+| `--eval-args "..."` | none | Extra eval flags for every run, e.g. `"--n-c4 32 --evals c4"`. Needs `--tag`. |
+| `--train-args "..."` | none | Extra `kvb_train.py` flags, e.g. `"--micro-bs 2 --accum 8 --wd 0.1"`. Needs `--tag`. |
+| `--tag NAME` | none | A suffix added to every run name. |
+| `--gpu TYPE`, `--train-time T`, `--ruler-time T` | any GPU, `5:00:00`, `6:00:00` | Slurm GPU type and time limits. |
+| `--dry-run`, `--force` | | Print the `sbatch` commands without submitting; rerun the analysis jobs. |
+
+Examples:
+
+```bash
+./reproduce.sh experiments --stages main --ratios 16 --seeds 0,1,2          # more seeds at 16x
+./reproduce.sh experiments --stages main,posthoc --model Qwen/Qwen3-1.7B-Base --no-ruler
+./reproduce.sh experiments --stages main --tokens 3e6 --lr 3e-5 --dry-run   # preview a cheaper recipe
+./reproduce.sh experiments --stages f11 --train-args "--wd 0.1" --tag wd01
+```
+
+A non-default model, learning rate or `--tag` is added to every run name, e.g. `vq_r16_ds4_t3e+06_s0_qwen3-1p7b-base_lr3e-05`. Non-default RULER settings are added to the RULER file names (`_rl20`). A variant therefore never reuses or overwrites the paper's runs. Variants show up in the "All runs" table of `results/kvb/SUMMARY.md`. The paper tables and the F8, F9 and codebook analyses cover only the paper's configuration, and `analysis` skips itself under any other.
+
+To submit one stage by hand, use `slurm/kvb_submit.sh <stage>`. The same parameters are environment variables there, e.g. `TOKENS=3e6 SEEDS="0 1" slurm/kvb_submit.sh main`. Run it with no arguments for help.
+
+### Where each paper artifact comes from
+
+| Artifact | Made by (CPU, from JSON) | Experiments behind it (`PLAN.md`) |
+|---|---|---|
+| Main results table, setup table | `scripts/paper_tables.py` → `paper/tables/{main,setup}.tex` | main grid, F5 post-hoc PQ, F7 TaSQ, F2 (TPQ pairs at 8×) |
+| Ablations table | `scripts/paper_tables.py` → `paper/tables/ablations.tex` | F1 width control, F2, F3 second seed, F4 frozen codebook, F6, F11, F12 |
+| Rate–quality figure, method figure | `scripts/paper_figures.py` → `paper/figures/{rate,method}.*` | main grid, F5, F7 |
+| Codebook and motivation figures | `scripts/codebook_figures.py` → `paper/figures/{codebooks,motivation}_*` | `viz` stage (`scripts/codebook_viz_dump.py`) |
+| Where the K/V error goes (F8) | `scripts/kv_error_figures.py` → `results/kvb/figures/kverr_*`, `kv_error_summary.json` | `kverr` stage (`scripts/kv_error_dump.py`) |
+| Training curves | `scripts/plot_train_curves.py` → `results/kvb/figures/train_*` | main grid |
+| Every comparison, with CIs and decision rules | `scripts/kvb_report.py` → `results/kvb/SUMMARY.md` | all |
+
+The F8 and codebook figures need GPU dumps that live in `$KV_POOL` (`~/orcd/pool/tinyml`), not in git. Without them, `results` keeps the committed figures and says it skipped them.
+
+---
+
+## Tutorial: train and evaluate one bottleneck
+
+This walks through one TPQ run at 16× on Engaging and puts it next to the paper's numbers. Each step is what `reproduce.sh experiments` does for every run.
+
+**1. Environment (once).**
+
+```bash
+source slurm/env.sh        # caches on ~/orcd/scratch, checkpoints in ~/orcd/pool/tinyml ($KV_POOL)
+sbatch slurm/sync.sbatch   # builds .venv on a compute node and runs the CPU smoke test
+slurm/kvb_submit.sh prefetch   # downloads Qwen3-0.6B-Base, C4, WikiText and PG-19 (CPU job); RULER data is fetched by lm-eval on first use
+```
+
+Don't run `uv sync` or GPU work on the login node: uv's file locks on NFS make it crawl, and login nodes are shared.
+
+**2. What a run does.** `scripts/kvb_train.py` does everything for one configuration (`kvcluster/kvb.py` implements it):
+
+1. **Calibrate.** Collect 32K tokens of layer inputs from C4.
+2. **Closed-form init.**
+   - The encoder starts from PCA.
+   - TPQ codebooks start from k-means.
+   - The decoder starts from ridge regression onto the original `[k; v]`.
+3. **Eval at init.**
+4. **Train** on 15M C4 tokens, with the LM loss only.
+5. **Final evals.** Held-out C4 bits per byte, WikiText and PG-19 perplexity.
+
+The bit budget sets the shapes. At 16× there are 256 bytes per token per layer:
+- FSQ: 512 numbers at 16 levels each.
+- TPQ (`--ds 4`): 256 groups of 4 numbers, each group one of 256 codewords.
+
+**3. Train.** Each run takes ~35 min on one GPU.
+
+```bash
+sbatch -J my-tpq --time=2:00:00 slurm/run.sbatch \
+    python scripts/kvb_train.py --quant vq --ratio 16 --ds 4 --name my_tpq_r16
+```
+
+| Flag | Meaning |
 |---|---|
-| The paper: claims, sections, tables and figures planned | `paper/OUTLINE.md` |
-| The method, written up for the paper | `paper/METHOD.md` |
-| Paper tables (Markdown and LaTeX) and figures | `paper/TABLES.md`, `paper/tables/`, `paper/figures/`; colors in `paper/palette.tex` |
-| The question, setup, pre-registered rules and experiments F1–F10 (F10 planned) | `PLAN.md` |
-| Current results, with paired CIs and the outcome of each rule | `results/kvb/SUMMARY.md` (regenerate with `.venv/bin/python scripts/kvb_report.py`) |
-| What the result files and their fields mean | `results/kvb/README.md` |
-| Prior work, how our methods relate to it, systems caveats | `LITREVIEW.md`, `METHODS.md` |
+| `--quant fsq\|vq\|pq` | FSQ, TPQ, or post-hoc PQ (no training) |
+| `--ratio` | Compression vs the 16-bit K/V cache |
+| `--ds` | TPQ group size |
+| `--C` | Codewords per group |
+| `--L` | FSQ levels |
+| `--freeze-codebook` | Keep the k-means codebook fixed |
+| `--tokens` | Training budget |
+| `--seed` | Seed |
 
-Earlier phases, kept for the record:
-- value clustering vs KIVI scaling runs
-- per-sequence vs shared codebooks
-- trained discrete vs low-rank values
+`python scripts/kvb_train.py -h` lists every flag. The run writes:
+- `results/kvb/my_tpq_r16.json`: every argument, the evals at init and at the end, and the training log. Fields are explained in `results/kvb/README.md`.
+- `$KV_POOL/kvb/my_tpq_r16/bottleneck.pt`: the checkpoint.
 
-They use the rest of the library, the notebooks and the other files in `results/`. `METHODS.md` "Our methods" summarizes their outcomes.
+**4. Long-context eval.** RULER at 8K tokens: 13 tasks × 50 items, ~2 h.
 
-## Layout
+```bash
+sbatch -J my-ruler --time=6:00:00 slurm/run.sbatch \
+    python scripts/kvb_ruler.py --ckpt $KV_POOL/kvb/my_tpq_r16/bottleneck.pt
+```
+
+This writes `results/kvb/ruler_my_tpq_r16.json`, with per-item scores so runs can be compared pairwise.
+
+**5. Compare.** `./reproduce.sh results`, or just `.venv/bin/python scripts/kvb_report.py`. Your run appears in the "All runs" table of `results/kvb/SUMMARY.md`. Its C4 BPB should be close to the reported `vq_r16_ds4_t1.5e+07_s0` (0.955). The two seeds at 16× differ by about 0.0004. To give a new run its own paired comparison, add a row to `scripts/kvb_report.py`. To put it in the paper, add it to `RUNS` in `scripts/paper_tables.py`.
+
+**Without a GPU:** `./reproduce.sh check` runs the same code path (calibrate, init, train, eval for FSQ, TPQ and post-hoc PQ) on a tiny random Qwen3 in seconds. It's a good way to step through `kvcluster/kvb.py`.
+
+---
+
+## Repository layout
 
 | Path | What it is |
 |---|---|
-| `kvcluster/` | The library. It has these parts: <ul><li>`kvb.py`: **current project**: the trained KV bottleneck (FSQ, product VQ = TPQ, post-hoc PQ), its closed-form initialization, training and evals.</li><li>`tasq.py`: port of TaSQ, the published training-free baseline (F7).</li><li>`kmeans.py`: batched k-means used for codebooks.</li><li>`attention.py`: a drop-in HF attention function that simulates a compressed cache in one forward pass.</li><li>`compress.py`: the earlier compression methods: eviction, merging, k-means, value clustering, quantization and the `compose` pipeline.</li><li>`quantize.py`: scalar and product quantization.</li><li>`costs.py`: a memory and MAC cost model.</li><li>`eval.py`: perplexity on wikitext or PG-19, plus passkey retrieval.</li><li>`probe.py`: per-head structure probes.</li><li>`runner.py`: a resumable JSONL sweep runner.</li><li>`report.py`: tables and plots.</li><li>`vtrain.py`: trained discrete vs low-rank value caches (earlier phase).</li></ul> |
-| `scripts/` | Current project: <ul><li>runs: `kvb_train.py` (one training run), `kvb_ruler.py` (RULER at 8K), `tasq_bench.py` (TaSQ), `sink_fp16_eval.py` (F9), `kv_error_dump.py` (F8, GPU) and `codebook_viz_dump.py` (data for the codebook figures, GPU)</li><li>checks and setup: `kvb_smoke.py`, `tasq_smoke.py`, `kvb_prefetch.py`</li><li>reports and figures (CPU, seconds): `kvb_report.py` (`results/kvb/SUMMARY.md`), `paper_tables.py`, `paper_figures.py` (rate, method), `codebook_figures.py` (codebook and motivation figures; needs `$KV_POOL/viz/codebook_viz.pt`), `kv_error_figures.py` and `plot_train_curves.py` (`results/kvb/figures/`), `palette.py` (figure colors)</li></ul> Earlier phases: `build_*notebook.py` generates the Colab notebooks with the package embedded; `sweep.py` runs a `configs/*.json` file. |
-| `paper/` | Paper drafts: `OUTLINE.md`, `METHOD.md`, `TABLES.md`, generated `tables/` and `figures/`, `palette.tex`. |
-| `configs/` | Sweep configs for `scripts/sweep.py`. |
-| `*.ipynb` | Generated Colab notebooks (earlier phases). Their saved outputs are the experiment record. |
-| `PLAN.md` | Research plan and log: question, setup, decision rules, follow-ups F1–F10 with results. |
-| `METHODS.md`, `LITREVIEW.md` | Prior work, our methods so far, and systems caveats. |
-| `slurm/` | Engaging job scripts. `kvb_submit.sh <stage>` submits the current project's runs. |
-| `results/` | `kvb/` holds the current project's results (see its README) and `kvb/figures/`. Everything else comes from earlier phases: local-run JSONL and CSVs copied out of the Colab notebooks. Checkpoints are not in git: they live in `$KV_POOL` (`~/orcd/pool/tinyml`). |
+| `reproduce.sh` | The push-the-button entry point ([above](#push-the-button-reproduction)). |
+| `kvcluster/` | The library. Current project:<ul><li>`kvb.py`: the trained K/V bottleneck (FSQ, TPQ, post-hoc PQ), its closed-form init, training and evals.</li><li>`tasq.py`: port of TaSQ, the training-free baseline.</li><li>`kmeans.py`: batched k-means.</li></ul>Earlier phases: `attention.py`, `compress.py`, `quantize.py`, `costs.py`, `eval.py`, `probe.py`, `runner.py`, `report.py`, `vtrain.py`. |
+| `scripts/` | Current project:<ul><li>Runs (GPU): `kvb_train.py`, `kvb_ruler.py`, `tasq_bench.py`, `sink_fp16_eval.py` (F9), `kv_error_dump.py` (F8), `codebook_viz_dump.py`.</li><li>Reports and figures (CPU, seconds): `kvb_report.py`, `paper_tables.py`, `paper_figures.py`, `codebook_figures.py`, `kv_error_figures.py`, `plot_train_curves.py`, `palette.py`.</li><li>Checks: `kvb_smoke.py`, `tasq_smoke.py`, `kvb_prefetch.py`.</li><li>Approximate-search profiling: `kvb_profile*.py`, `kvb_search_eval.py`. These are run by hand and not part of `reproduce.sh`; see each file's docstring.</li></ul>Earlier phases: `sweep.py`, `run_*.py`, `build_*notebook.py`. |
+| `slurm/` | Engaging job scripts:<ul><li>`env.sh`: environment and cache paths.</li><li>`run.sbatch`: any command on one GPU.</li><li>`sync.sbatch`: build `.venv`.</li><li>`kvb_submit.sh`: one stage of the study.</li><li>`interactive.sh`, `jupyter.sbatch`.</li></ul> |
+| `results/kvb/` | Current project results: one JSON per run, plus `SUMMARY.md` and `figures/`. File names and fields are explained in `results/kvb/README.md`. Checkpoints are in `$KV_POOL/kvb/`, not in git. |
+| `paper/` | Drafts (`OUTLINE.md`, `METHOD.md`, `ABLATIONS.md`) and the generated `TABLES.md`, `tables/` and `figures/`. Colors are in `palette.tex`. |
+| `PLAN.md` | Research plan and log: the question, setup, pre-registered decision rules, and every follow-up (F1–F13) with its result. |
+| `METHODS.md`, `LITREVIEW.md` | Prior work, how our methods relate to it, systems caveats. |
+| `configs/`, `*.ipynb`, `results/*.{csv,jsonl}` | Earlier phases: value clustering vs KIVI, per-sequence vs shared codebooks, trained discrete vs low-rank values. The notebooks are generated by `scripts/build_*notebook.py` with the package embedded for Colab, and their saved outputs are the record. Rebuilding a notebook overwrites its outputs. |
 
-## Setup
-
-```bash
-uv sync                      # creates .venv from pyproject.toml / uv.lock
-uv run python scripts/sweep.py configs/smoke_local.json results/smoke_local.jsonl
-```
-
-## Engaging cluster (Slurm)
+## Engaging cluster reference
 
 ```bash
-source slurm/env.sh                 # module + uv; all caches on ~/orcd/scratch/.cache, checkpoints in ~/orcd/pool/tinyml
-sbatch slurm/sync.sbatch            # (re)build .venv after dependency changes; also runs the CPU smoke test
-sbatch slurm/run.sbatch python ...  # any command on 1 GPU (mit_normal_gpu); pin a type with --gres=gpu:h200:1
-slurm/interactive.sh [h200] [4:00:00]   # interactive GPU shell
-sbatch slurm/jupyter.sbatch         # Jupyter on a GPU node; tunnel command in logs/jupyter-<id>.out
-slurm/kvb_submit.sh <stage>         # current-project stages (PLAN.md): prefetch, smoke, select, main, followup, posthoc, tasq, f6, ruler
+source slurm/env.sh                       # module + uv; caches on ~/orcd/scratch, checkpoints in ~/orcd/pool/tinyml
+sbatch slurm/sync.sbatch                  # (re)build .venv after dependency changes
+sbatch slurm/run.sbatch python ...        # any command on 1 GPU (mit_normal_gpu); pin a type with --gres=gpu:h200:1
+slurm/interactive.sh [h200] [4:00:00]     # interactive GPU shell
+sbatch slurm/jupyter.sbatch               # Jupyter on a GPU node; tunnel command in logs/jupyter-<id>.out
 ```
-
-Don't run `uv sync` on the login node: uv's per-wheel file locks on NFS make it crawl. `sync.sbatch` puts the uv cache on the node's local disk. Logs go to `logs/`.
-
-## Notebooks (Colab)
-
-Colab can't see local files, so each notebook embeds the `kvcluster` package. After changing the library, rebuild the notebook:
-
-```bash
-uv run python scripts/build_scaling_notebook.py   # -> kv_vq_scaling.ipynb
-```
-
-Rebuilding overwrites saved outputs, so copy any results you need into `results/` first.
 
 ## Caveats
 
-Quantization is simulated everywhere: values are quantized and then decoded in floating point, so storage is counted, not measured, and there are no speed claims.
-- Current project: bits per token are counted from the code size; `paper/METHOD.md` section 6 and `METHODS.md` "Systems caveats" cover what would and wouldn't carry over to a real cache (decoding cost, RoPE on the key side).
-- Earlier phases: memory comes from the cost model in `costs.py`, continuation tokens stay exact, and timings measure the simulator, not real kernels.
+- **Quantization is simulated.** Codes are decoded back to floating point inside the forward pass. Storage is counted from the code size, not measured, and there are no speed claims. `paper/METHOD.md` §6 and `METHODS.md` "Systems caveats" say what would carry over to a real cache, such as the decode cost and RoPE on the key side.
+- **Scope.** One model and a short training budget. Two seeds at 16×, one elsewhere. The confidence intervals resample eval items, not training runs; the second seed (F3) is the check on run-to-run noise.
+- **Group size.** By default, `experiments` runs the main grid with TPQ groups of 4 (`--ds 4`), the outcome recorded in `select_decision.json`. The selection runs are redone, but their result doesn't change the grid automatically: the follow-ups and analyses assume groups of 4, so a different outcome only prints a warning.
