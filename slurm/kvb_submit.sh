@@ -1,6 +1,7 @@
 #!/bin/bash
-# Submit one stage of the KV-bottleneck experiment (PLAN.md). Every run is idempotent: it skips if
-# results/kvb/<name>.json already exists. ./reproduce.sh experiments chains all stages; see its --help.
+# Submit one stage of the KV-bottleneck experiment (PLAN.md). By default a run skips if
+# results/kvb/<name>.json already exists; FORCE=1 reruns it; the old result is moved to results/kvb/previous/.
+# ./reproduce.sh experiments chains all stages (with FORCE=1 unless --resume); see its --help.
 #
 #   slurm/kvb_submit.sh prefetch          # CPU: model + data into $HF_HOME            (~5 min)
 #   slurm/kvb_submit.sh smoke             # 1 GPU: tiny FSQ + VQ runs + RULER x2 items (~15 min)
@@ -28,7 +29,7 @@
 # and a non-default RULER_LIMIT / RULER_LEN to RULER file names, so results never collide with the paper's.
 # kverr / sink / viz are written for the paper's configuration and are skipped under any other.
 #
-# Other knobs: SB="<sbatch flags>"   DRY=1 (print, don't submit)   FORCE=1 (rerun kverr / sink / viz)
+# Other knobs: SB="<sbatch flags>"   DRY=1 (print, don't submit)   FORCE=1 (rerun and overwrite existing results)
 #   DEP=afterok:<id>[:<id>...] adds a dependency to every job; JOBS_FILE=<path> logs "<jobname> <jobid>".
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -76,6 +77,7 @@ PAPER_CONFIG=1; if [ -n "$SFX" ] || [ "$T" != 1.5e+07 ]; then PAPER_CONFIG=""; f
 TRAIN=(python scripts/kvb_train.py --model "$MODEL" --lr "$LR" $EVAL_ARGS $TRAIN_ARGS)
 TASQ=(python scripts/tasq_bench.py --model "$MODEL" $EVAL_ARGS)
 RUL=(python scripts/kvb_ruler.py --model "$MODEL" --limit "$RULER_LIMIT" --seq-len "$RULER_LEN")
+if [ -n "${FORCE:-}" ]; then TRAIN+=(--force); TASQ+=(--force); RUL+=(--force); fi
 
 record() { if [ -n "${JOBS_FILE:-}" ]; then echo "$1 $2" >> "$JOBS_FILE"; fi; }
 
@@ -99,9 +101,19 @@ sub() {  # sub <jobname> <time> [extra sbatch args...] -- <command...>
 }
 dep_on() { if [ "$1" != DRY ]; then echo "--dependency=afterok:$1"; fi; }  # usage: $(dep_on $id)
 
+retire() {  # FORCE (not DRY): move existing results to results/kvb/previous/ before rerunning them, so a later
+            # --resume can't mistake an old result for a new one, and nothing is lost if git isn't there
+    if [ -z "${FORCE:-}" ] || [ -n "${DRY:-}" ]; then return 0; fi
+    local f; for f in "$@"; do
+        if [ -f "$f" ]; then mkdir -p results/kvb/previous; mv "$f" results/kvb/previous/; fi
+    done
+}
+
 pair() {  # pair <run name> <time> <ruler target flags, "" = none> <command...>: the run, then RULER on it
     local name=$1 time=$2 target=$3; shift 3
     local id rid=-
+    retire "results/kvb/$name.json"
+    [ "$RULER" != 0 ] && [ -n "$target" ] && retire "results/kvb/ruler_$name$RSFX.json"
     id=$(sub "kvb-$name" "$time" -- "$@")
     if [ "$RULER" != 0 ] && [ -n "$target" ]; then
         rid=$(sub "kvb-ruler-$name" "$RULER_TIME" $(dep_on "$id") -- "${RUL[@]}" $target --name "$name$RSFX")
@@ -128,6 +140,7 @@ select)
     ids=()
     for ds in 2 4; do
         name="sel_vq_r16_ds$ds$SELSFX"
+        retire "results/kvb/$name.json"
         id=$(sub "kvb-$name" 3:00:00 -- "${TRAIN[@]}" --quant vq --ratio 16 --ds $ds --tokens "$SELECT_TOKENS" --name "$name")
         echo "$name: run $id"; [ "$id" != DRY ] && ids+=("$id")
     done
@@ -142,6 +155,7 @@ main)
     name="fp16$MSFX"
     pair "$name" 2:00:00 "" "${TRAIN[@]}" --fp16 --name "$name"
     if [ "$RULER" != 0 ]; then
+        retire "results/kvb/ruler_$name$RSFX.json"
         echo "$name ruler: $(sub "kvb-ruler-$name" "$RULER_TIME" -- "${RUL[@]}" --fp16 --name "$name$RSFX")"
     fi
     for s in $SEEDS; do for r in $RATIOS; do for q in fsq vq; do
@@ -203,6 +217,7 @@ kverr|sink|viz)
         out="$KV_POOL_DIR/viz/codebook_viz.pt"; cmd=(scripts/codebook_viz_dump.py); time=0:45:00 ;;
     esac
     if [ -f "$out" ] && [ -z "${FORCE:-}" ]; then echo "$1: $out exists; skipping (FORCE=1 to redo)"; exit; fi
+    case $out in results/*) retire "$out" ;; esac
     echo "$1: $(sub "kvb-$1" $time -- python "${cmd[@]}")"
     ;;
 ruler)

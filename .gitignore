@@ -60,3 +60,7 @@ paper/**/*.synctex.gz
 paper/**/*.out
 paper/**/*.toc
 paper/**/*.xdv
+
+
+# old results moved aside by a fresh `./reproduce.sh experiments` rerun
+results/kvb/previous/

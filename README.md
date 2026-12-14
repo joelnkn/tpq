@@ -23,7 +23,7 @@ source slurm/env.sh && sbatch --wait slurm/sync.sbatch    # once: build the envi
 
 - **Requirements:** [`uv`](https://docs.astral.sh/uv/) and bash. On Linux, `uv` builds `.venv` from `uv.lock`. On macOS or Windows, where `uv.lock`'s CUDA torch doesn't install, the script makes a temporary CPU environment instead. Step 3 also needs Slurm with GPUs (written for MIT Engaging, partition `mit_normal_gpu`).
 - **Results:** step 1 writes `results/kvb/SUMMARY.md` (every comparison, with 95% paired CIs and the outcome of each pre-registered rule), `paper/TABLES.md`, `paper/tables/*.tex`, `paper/figures/` and `results/kvb/figures/`.
-- **Resubmitting is safe:** step 3 skips runs whose results exist, so on this tree it only redoes what is missing.
+- **Step 3 reruns everything from scratch.** Every training, baseline, RULER and analysis job is redone, even though our results are committed. When each job is submitted, our committed result for it moves to `results/kvb/previous/`. The new result takes its place, and the final job rebuilds the tables and figures from the new results only. To compare your rerun with our numbers, run `git diff results/kvb/SUMMARY.md paper/TABLES.md`, or compare the files in `results/kvb/previous/` directly. If jobs fail or time out partway, `./reproduce.sh experiments --resume` resubmits only the runs that have no result yet.
 - **Changing parameters:** every option defaults to the paper's setting, so step 3 can also run your own variants: model, training tokens, learning rate, ratios, seeds, group size, RULER settings, subsets of stages. See [Changing the parameters](#changing-the-parameters) or `./reproduce.sh --help`.
 
 ## Results
@@ -62,7 +62,8 @@ prefetch (CPU) ─► smoke (GPU) ─► everything below; a failed smoke test c
    └─ report (CPU, after all jobs end): ./reproduce.sh results
 ```
 
-- **Resubmitting is safe.** A training or RULER run whose result JSON exists exits in seconds. Analysis jobs skip if their output exists (`--force` reruns them).
+- **Fresh by default.** Every job runs with `--force`. Any existing result for it moves to `results/kvb/previous/` when the job is submitted, so the reports and `--resume` only ever see new results. Our numbers stay in git and in `previous/` for comparison.
+- **`--resume`** finishes an interrupted rerun: runs whose results exist exit in seconds, and only the missing ones do real work.
 - **Watch progress** with `squeue --me`. Job IDs are listed in `logs/reproduce-<timestamp>.jobs`, and each job's log goes to `logs/<jobname>-<id>.out`.
 - **What sits underneath.** `reproduce.sh` calls `slurm/kvb_submit.sh <stage>` once per stage. Each job goes through `slurm/run.sbatch` (one GPU, project environment) and runs one Python script from `scripts/`. Every layer can also be used on its own (see the tutorial below).
 
@@ -85,7 +86,8 @@ Every option defaults to the paper's setting. `./reproduce.sh --help` lists them
 | `--train-args "..."` | none | Extra `kvb_train.py` flags, e.g. `"--micro-bs 2 --accum 8 --wd 0.1"`. Needs `--tag`. |
 | `--tag NAME` | none | A suffix added to every run name. |
 | `--gpu TYPE`, `--train-time T`, `--ruler-time T` | any GPU, `5:00:00`, `6:00:00` | Slurm GPU type and time limits. |
-| `--dry-run`, `--force` | | Print the `sbatch` commands without submitting; rerun the analysis jobs. |
+| `--resume` | off | Skip runs whose results already exist, instead of rerunning everything. |
+| `--dry-run` | | Print the `sbatch` commands without submitting. |
 
 Examples:
 
@@ -96,9 +98,9 @@ Examples:
 ./reproduce.sh experiments --stages f11 --train-args "--wd 0.1" --tag wd01
 ```
 
-A non-default model, learning rate or `--tag` is added to every run name, e.g. `vq_r16_ds4_t3e+06_s0_qwen3-1p7b-base_lr3e-05`. Non-default RULER settings are added to the RULER file names (`_rl20`). A variant therefore never reuses or overwrites the paper's runs. Variants show up in the "All runs" table of `results/kvb/SUMMARY.md`. The paper tables and the F8, F9 and codebook analyses cover only the paper's configuration, and `analysis` skips itself under any other.
+Variants have their own run names, so they never overwrite the paper's results, even in the default fresh mode. A non-default model, learning rate or `--tag` is added to every run name, e.g. `vq_r16_ds4_t3e+06_s0_qwen3-1p7b-base_lr3e-05`. Non-default RULER settings are added to the RULER file names (`_rl20`). Variants show up in the "All runs" table of `results/kvb/SUMMARY.md`. The paper tables and the F8, F9 and codebook analyses cover only the paper's configuration, and `analysis` skips itself under any other.
 
-To submit one stage by hand, use `slurm/kvb_submit.sh <stage>`. The same parameters are environment variables there, e.g. `TOKENS=3e6 SEEDS="0 1" slurm/kvb_submit.sh main`. Run it with no arguments for help.
+To submit one stage by hand, use `slurm/kvb_submit.sh <stage>`. The same parameters are environment variables there, e.g. `TOKENS=3e6 SEEDS="0 1" slurm/kvb_submit.sh main`. There, existing results are skipped unless you set `FORCE=1`. Run it with no arguments for help.
 
 ### Where each paper artifact comes from
 

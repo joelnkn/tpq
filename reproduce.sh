@@ -25,10 +25,12 @@
 #   --tag NAME           suffix for every run name, to keep a variant's results apart
 #   --gpu TYPE           pin a GPU type, e.g. h200            (any free GPU)
 #   --train-time T / --ruler-time T   Slurm time limits per job (5:00:00 / 6:00:00)
-#   --force              rerun the analysis jobs even if their output exists
+#   --resume             skip runs whose results already exist (default: rerun everything)
 #   --dry-run            print the sbatch commands, submit nothing
 #
-# Runs are idempotent: one whose result JSON exists exits in seconds. A non-default model or learning
+# By default every run is redone from scratch and overwrites the committed results/kvb/*.json, so
+# `git diff results/kvb paper` compares the rerun with ours. --resume continues an interrupted rerun:
+# runs whose results exist exit in seconds. A non-default model or learning
 # rate (or a --tag) is added to the run names, so a variant never reuses or overwrites the paper's runs.
 # Variants show up in results/kvb/SUMMARY.md ("All runs"); the paper tables and the F8 / F9 / codebook
 # analyses cover the paper's configuration only. Each option is also an environment variable of
@@ -83,6 +85,7 @@ check)
 
 experiments)
     STAGES=smoke,select,main,followup,posthoc,tasq,f6,f11,f12,analysis
+    RESUME=""
     need() { [ $# -ge 2 ] || { echo "reproduce.sh: $1 needs a value" >&2; exit 2; }; }
     while [ $# -gt 0 ]; do
         case $1 in
@@ -103,7 +106,7 @@ experiments)
         --gpu)           need "$@"; export GPU=$2; shift ;;
         --train-time)    need "$@"; export TRAIN_TIME=$2; shift ;;
         --ruler-time)    need "$@"; export RULER_TIME=$2; shift ;;
-        --force)         export FORCE=1 ;;
+        --resume)        RESUME=1 ;;
         --dry-run)       export DRY=1 ;;
         *) echo "reproduce.sh: unknown option $1 (see --help)" >&2; exit 2 ;;
         esac
@@ -116,6 +119,7 @@ experiments)
     if [ -n "${EVAL_ARGS:-}${TRAIN_ARGS:-}" ] && [ -z "${TAG:-}" ]; then
         echo "reproduce.sh: --eval-args / --train-args change results; add --tag NAME to keep them apart" >&2; exit 2
     fi
+    if [ -z "$RESUME" ]; then export FORCE=1; else unset FORCE; fi
     want() { case ",$STAGES," in *",$1,"*) return 0 ;; *) return 1 ;; esac; }
     if ! command -v sbatch >/dev/null 2>&1 && [ -z "${DRY:-}" ]; then
         echo "sbatch not found: 'experiments' runs on the Engaging cluster (--dry-run to preview)." >&2; exit 1
@@ -130,7 +134,8 @@ experiments)
     }
     or_dep() { local d; d=$(deps "$@"); echo "${d:-$DEP}"; }  # the checkpoints' jobs, else the stage-wide gate
     echo "settings: model=${MODEL:-Qwen/Qwen3-0.6B-Base} tokens=${TOKENS:-15e6} lr=${LR:-1e-5} ratios=${RATIOS:-8,16,32}" \
-         "seeds=${SEEDS:-0} ds=${DS:-4} ruler=${RULER:-1} tag=${TAG:-none} stages=$STAGES"
+         "seeds=${SEEDS:-0} ds=${DS:-4} ruler=${RULER:-1} tag=${TAG:-none} stages=$STAGES" \
+         "mode=$([ -n "$RESUME" ] && echo 'resume (skip existing results)' || echo 'fresh (rerun and overwrite everything)')"
 
     step "Prefetch model and datasets (CPU)"
     $S prefetch
