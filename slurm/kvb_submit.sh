@@ -7,10 +7,12 @@
 #   slurm/kvb_submit.sh smoke             # 1 GPU: tiny FSQ + VQ runs + RULER x2 items (~15 min)
 #   slurm/kvb_submit.sh select            # VQ ds=2 vs ds=4 at 16x (short runs), then a CPU job recording the pick
 #   slurm/kvb_submit.sh main [ds]         # fp16 + {FSQ, VQ} x RATIOS x SEEDS, then RULER for each
-#   slurm/kvb_submit.sh followup          # PLAN.md F1-F4: 6 runs, then RULER for each
-#   slurm/kvb_submit.sh posthoc           # F5: k-means PQ on the unmodified model's [k;v], at RATIOS
-#   slurm/kvb_submit.sh tasq              # F7: TaSQ (published training-free VQ), 4 configs, then RULER each
-#   slurm/kvb_submit.sh f6                # F6: VQ 16x, ds=6, C=4096 (0.4% under budget), then RULER
+#   slurm/kvb_submit.sh followup          # PLAN.md F1-F4: FSQ 4 levels at 16x, TPQ pairs at 8x, seed 1 at 16x, frozen codebook; + RULER
+#   slurm/kvb_submit.sh posthoc           # F5 (Direct KV-PQ): k-means PQ on the unmodified model's [k;v], at RATIOS; + RULER
+#   slurm/kvb_submit.sh tasq              # F7: TaSQ (published training-free VQ) at ~8/16/32x; + RULER
+#   slurm/kvb_submit.sh f6                # F6: VQ 16x, ds=6, C=4096 (0.4% under budget); C4 only, no RULER (the paper cites BPB)
+#   slurm/kvb_submit.sh speed             # paper Sec. 5.3: TTFT / TPOT / memory at 16x on one L40S (2 jobs)
+#   slurm/kvb_submit.sh extras            # not in the paper: FSQ 4 levels at 32x, TaSQ's published g8b10; + RULER
 #   slurm/kvb_submit.sh f11               # F11: TPQ at FSQ's width (16x, ds=2, C=256), then RULER
 #   slurm/kvb_submit.sh f12               # F12: group size at width 1024 (16x: ds=1 C=4, ds=2 C=16), then RULER
 #   slurm/kvb_submit.sh kverr             # F8: K/V error dump over existing checkpoints (~1 h)
@@ -168,7 +170,6 @@ main)
 followup)  # PLAN.md "Follow-up runs": F1 width control, F2 VQ 8x ds=2, F3 second seed at 16x, F4 frozen codebook
     runs=(  # base | seed | flags
         "fsq_r16_L4|0|--quant fsq --ratio 16 --L 4"
-        "fsq_r32_L4|0|--quant fsq --ratio 32 --L 4"
         "vq_r8_ds2|0|--quant vq --ratio 8 --ds 2"
         "fsq_r16|1|--quant fsq --ratio 16"
         "vq_r16_ds4|1|--quant vq --ratio 16 --ds 4"
@@ -186,15 +187,15 @@ posthoc)  # PLAN.md F5: unmodified model, k-means product VQ fit to its own [k; 
         pair "$name" 2:00:00 "$(ckpt "$name")" "${TRAIN[@]}" --quant pq --ratio $r --name "$name"
     done
     ;;
-tasq)  # PLAN.md F7: TaSQ calibrated on C4, no fp16 window; g8b8 ~16x, g8b10 = published (~12.7x), g4b8 ~8x, g16b8 ~32x
-    for cfg in "8 8" "8 10" "4 8" "16 8"; do
+tasq)  # PLAN.md F7: TaSQ calibrated on C4, no fp16 window; g4b8 ~8x, g8b8 ~16x, g16b8 ~32x (g8b10: see extras)
+    for cfg in "4 8" "8 8" "16 8"; do
         read -r g b <<< "$cfg"; name="tasq_g${g}b${b}_s0$MSFX"
         pair "$name" 3:00:00 "--tasq $POOL/$name/tasq.pt" "${TASQ[@]}" --g $g --bits $b --name "$name"
     done
     ;;
 f6)  # PLAN.md F6: bigger chunks at fixed width (~1024) and 2 bits/dim: ds=6, C=4096, m=170 (2040/2048 bits)
     name="vq_r16_ds6_C4096_t${T}_s0$SFX"
-    pair "$name" "$TRAIN_TIME" "$(ckpt "$name")" "${TRAIN[@]}" --quant vq --ratio 16 --ds 6 --C 4096 --tokens "$TOKENS" --name "$name"
+    pair "$name" "$TRAIN_TIME" "" "${TRAIN[@]}" --quant vq --ratio 16 --ds 6 --C 4096 --tokens "$TOKENS" --name "$name"
     ;;
 f11)  # PLAN.md F11: TPQ with FSQ's latent width, params and decode compute (16x). 32x is planned, not run.
     name="vq_r16_ds2_t${T}_s0$SFX"
@@ -205,6 +206,26 @@ f12)  # PLAN.md F12: group size at fixed width 1024 and 2 bits per number (16x)
         read -r ds C <<< "$cfg"; name="vq_r16_ds${ds}_C${C}_t${T}_s0$SFX"
         pair "$name" "$TRAIN_TIME" "$(ckpt "$name")" "${TRAIN[@]}" --quant vq --ratio 16 --ds $ds --C $C --tokens "$TOKENS" --name "$name"
     done
+    ;;
+extras)  # runs from PLAN.md that the paper doesn't use: F1 at 32x, TaSQ's published configuration (~12.7x)
+    name="fsq_r32_L4_t${T}_s0$SFX"
+    pair "$name" "$TRAIN_TIME" "$(ckpt "$name")" "${TRAIN[@]}" --quant fsq --ratio 32 --L 4 --tokens "$TOKENS" --name "$name"
+    name="tasq_g8b10_s0$MSFX"
+    pair "$name" 3:00:00 "--tasq $POOL/$name/tasq.pt" "${TASQ[@]}" --g 8 --bits 10 --name "$name"
+    ;;
+speed)  # paper Sec. 5.3 (Table "speed and memory", Fig. "time per output token"): needs fsq_r16, fsq_r16_L4,
+        # vq_r16_ds4, tasq_g8b8. One L40S each, kernel launch settings from the committed tune files.
+    if [ -z "$PAPER_CONFIG" ]; then echo "speed: written for the paper's runs (default MODEL/TOKENS/LR, no TAG); skipping"; exit; fi
+    TT=(python scripts/kvb_ttft_tpot.py --model "$MODEL" --contexts 2048,8192,32768 --batches 1,8,16,32 --caches prealloc
+        --steps 32 --repeats 3 --ratio 16 --ds 4 --tasq-g 8 --tasq-bits 8 --require-trained)
+    out=results/kvb/speed/ttft_tpot_pool_l40s.json
+    if [ -f "$out" ] && [ -z "${FORCE:-}" ]; then echo "speed: $out exists; skipping (FORCE=1 to redo)"
+    else retire "$out"; echo "speed (uncompressed, TaSQ, FSQ 16, TPQ): $(SB="$SB --gres=gpu:l40s:1" sub kvb-speed 4:00:00 -- \
+        "${TT[@]}" --methods fp16,tasq-pool,fsq-pool,tpq-pool --tune-file results/kvb/speed/real_tune_l40s.json --out "$out")"; fi
+    out=results/kvb/speed/ttft_tpot_stage_fsq4_dot_tuned_l40s.json
+    if [ -f "$out" ] && [ -z "${FORCE:-}" ]; then echo "speed: $out exists; skipping (FORCE=1 to redo)"
+    else retire "$out"; echo "speed (FSQ 4 levels): $(SB="$SB --gres=gpu:l40s:1" sub kvb-speed-fsq4 2:00:00 -- \
+        "${TT[@]}" --methods fsq-pool --fsq-tag _L4 --tune-file results/kvb/speed/real_tune_l40s_fsq4_dot.json --out "$out")"; fi
     ;;
 kverr|sink|viz)
     if [ -z "$PAPER_CONFIG" ]; then echo "$1: written for the paper's runs (default MODEL/TOKENS/LR, no TAG); skipping"; exit; fi
@@ -226,5 +247,5 @@ ruler)
     else n=$(basename "$(dirname "$X")"); sub "kvb-ruler-$n" "$RULER_TIME" -- "${RUL[@]}" --ckpt "$X" --name "$n$RSFX"; fi
     ;;
 *)
-    sed -n 2,34p "$0"; exit 1 ;;
+    sed -n 2,37p "$0"; exit 1 ;;
 esac

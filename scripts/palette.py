@@ -1,4 +1,4 @@
-"""The paper's color scheme (same values as paper/palette.tex; keep the two in sync).
+"""The paper's color scheme (the figures use these colors).
 
 Method identities are fixed wherever a method appears:
   TPQ          blue (cVQ), circle markers. Filled circle; an open circle is reserved for TPQ trained with its codebook

@@ -933,7 +933,7 @@ The three decode modes now look like this for TPQ at 8k × 32:
 
 ## 12. How the figures compare with published ones
 
-Published numbers are from the papers or from this repo's notes on them ([LITREVIEW.md](LITREVIEW.md)). None
+Published numbers are from the papers or from our notes on them. None
 was re-measured here. Where a number came from a summary of a paper and was not checked against the paper's
 table, it is marked †.
 
@@ -1254,7 +1254,7 @@ its code. The conversion for TaSQ assumes the search cost per token per layer is
 | [kvcluster/kvb_real.py](kvcluster/kvb_real.py) | Code caches: `make_code_cache`, `TPQLayer`, `FSQLayer`, `TaSQLayer`; the rebuild, score and pooling kernels; the streamed attention step |
 | [kvcluster/kvb_struct.py](kvcluster/kvb_struct.py) | Structured key decoders (`band`, `commute`): projection, initialisation, `install`, `bake` (section 13) |
 | [scripts/kvb_paper_protocol.py](scripts/kvb_paper_protocol.py) | The published timing protocols: Transformer-FSQ's decode-throughput grid and TaSQ's prefill overhead (section 13) |
-| [paper/icml/](paper/icml/) | The ICML-format paper draft; `make_tables.py` regenerates its tables from the result files |
+| [scripts/speed_tables.py](scripts/speed_tables.py) | The paper's speed and memory table and figure, from the result files |
 | [scripts/kvb_ttft_tpot.py](scripts/kvb_ttft_tpot.py) | TTFT / TPOT grid. Methods: `fp16`, `fsq`, `tpq`, `tasq`, and each of the last three with `-fast`, `-real` (rebuild every step) or `-pool` (streamed, section 11) |
 | [scripts/kvb_real_tune.py](scripts/kvb_real_tune.py) | Kernel checks, timing and tuning for the three code caches (sections 8 and 11). Writes a `best` block that the other scripts load with `--tune-file` |
 | [scripts/kvb_value_path.py](scripts/kvb_value_path.py) | Key path against value path, stage by stage, and real-text loss through each decode mode (section 11) |

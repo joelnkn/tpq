@@ -50,17 +50,5 @@ checkpoints/
 *.json.tmp
 *.tmp
 
-# LaTeX build files (the built main.pdf of each draft is committed)
-paper/**/*.aux
-paper/**/*.bbl
-paper/**/*.blg
-paper/**/*.fls
-paper/**/*.fdb_latexmk
-paper/**/*.synctex.gz
-paper/**/*.out
-paper/**/*.toc
-paper/**/*.xdv
-
-
 # old results moved aside by a fresh `./reproduce.sh experiments` rerun
 results/kvb/previous/

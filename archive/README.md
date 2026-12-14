@@ -1,7 +1,7 @@
 # archive: earlier phases
 
 Earlier experiments that led to the current project, kept for the record. Nothing here is needed to
-reproduce the paper (see the top-level README). `METHODS.md` ("Our methods") summarizes what each phase found.
+reproduce the paper (see the top-level README).
 
 | Path | What it is |
 |---|---|

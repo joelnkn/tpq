@@ -1,6 +1,6 @@
 """Codebook cluster figures from $KV_POOL/viz/codebook_viz.pt (made by scripts/codebook_viz_dump.py).
 
-    .venv/bin/python scripts/codebook_figures.py      # -> paper/figures/codebooks_8x.{pdf,png}, codebooks_16x.{pdf,png}
+    .venv/bin/python scripts/codebook_figures.py      # -> results/figures/codebooks_8x.{pdf,png}, codebooks_16x.{pdf,png}
 
 One row per layer, one sub-vector per row.
   8x  (exact 2D): original K/V (post-hoc PQ, flattened from 4D) | TPQ pairs untrained | TPQ pairs trained | FSQ trained + its grid
@@ -23,7 +23,7 @@ from scipy.spatial import Voronoi, voronoi_plot_2d  # noqa: E402
 import palette as P  # noqa: E402
 
 DATA = os.path.join(os.environ.get("KV_POOL", os.path.expanduser("~/orcd/pool/tinyml")), "viz", "codebook_viz.pt")
-OUT = os.path.join(os.path.dirname(__file__), "..", "paper", "figures")
+OUT = os.path.join(os.path.dirname(__file__), "..", "results", "figures")
 PT, CW, GRIDC, INK2 = P.CONNECTOR, P.TPQ, P.FSQ, P.MUTED
 SUB = 0  # which sub-vector to show (0 = first; for the untrained encoder these are the top PCA directions)
 

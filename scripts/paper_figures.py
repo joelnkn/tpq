@@ -1,4 +1,4 @@
-"""Draw the paper's figures into paper/figures/ (PDF for the paper, PNG for a quick look).
+"""Draw the paper's figures into results/figures/ (PDF for the paper, PNG for a quick look).
 
     .venv/bin/python scripts/paper_figures.py
 
@@ -20,9 +20,9 @@ from kvb_report import load  # noqa: E402
 from paper_tables import RUNS, bpb, ruler  # noqa: E402
 import palette as P  # noqa: E402
 
-OUT = os.path.join(os.path.dirname(__file__), "..", "paper", "figures")
+OUT = os.path.join(os.path.dirname(__file__), "..", "results", "figures")
 
-# Method colors and markers from scripts/palette.py (= paper/palette.tex). TaSQ isn't in the palette:
+# Method colors and markers from scripts/palette.py. TaSQ isn't in the palette:
 # it is an outside baseline, drawn neutral (connector grey, diamonds).
 C = {"tpq": P.TPQ, "fsq": P.FSQ, "posthoc": P.POSTHOC_PQ, "tasq": P.CONNECTOR}
 INK, INK2, GRID = P.INK, P.MUTED, P.GRID

@@ -143,7 +143,7 @@ def main():
                  f"{log[-1]['tok_per_s']:,.0f}" if log else "—"]
         L.append("| " + " | ".join(cells) + " |")
     L += ["", "Code usage: fraction of codebook entries (VQ) or levels (FSQ) used on the eval set. "
-          "Train tok/s is from the last logged step; VQ is slower because of codeword assignment (METHODS.md).", ""]
+          "Train tok/s is from the last logged step; VQ is slower because of codeword assignment.", ""]
 
     # ---- main grid
     L += ["## Main grid: VQ (ds=4) vs FSQ (L=16)", "",

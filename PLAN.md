@@ -1,6 +1,6 @@
 # Plan: learned-codebook VQ vs FSQ in a trained KV bottleneck
 
-Rewritten 2026-11-30 after the literature review (`LITREVIEW.md`). The previous plan (trained discrete vs trained low-rank *values*) is mostly answered by Transformer-FSQ (arXiv 2611.09598). Its discrete arm is a linear encoder plus 16-level scalar rounding. That is exactly our old low-rank arm, and it beats fine-tuned Palu/TransMLA beyond ~8–12× compression. The previous plan is kept in git history (`7750b38`).
+Rewritten 2026-11-30 after the literature review. The previous plan (trained discrete vs trained low-rank *values*) is mostly answered by Transformer-FSQ (arXiv 2611.09598). Its discrete arm is a linear encoder plus 16-level scalar rounding. That is exactly our old low-rank arm, and it beats fine-tuned Palu/TransMLA beyond ~8–12× compression. The previous plan is kept in git history (`7750b38`).
 
 ## The question
 
@@ -90,7 +90,7 @@ Estimated cost: well under 1 GPU-hour per training run on H100/H200, ~10–15 GP
 - VQ's RULER mean is not lower than FSQ's (its interval includes 0 or favors VQ).
 
 Then:
-- **Win:** follow up with option B from `LITREVIEW.md` (LoRA + KL distillation, 2×2 at one ratio), a second seed, and Qwen3-1.7B.
+- **Win:** follow up with option B from the literature review (LoRA + KL distillation, 2×2 at one ratio), a second seed, and Qwen3-1.7B.
 - **Tie:** report as "learned codebooks don't beat FSQ in trained KV bottlenecks". That is still the missing data point, and the paper is short.
 - **Loss:** report it the same way, noting codebook usage statistics (collapse vs genuine).
 
@@ -360,7 +360,7 @@ published training-free KV VQ we found for this regime: **TaSQ** (Cheong, Son, Y
   same point F5 quantizes (F5 is before `k_norm`).
 - It was evaluated on Qwen3-4B, which also has qk-norm, so the method already handles our architecture.
 - It reports RULER NIAH and perplexity, the closest metrics to ours.
-- LoopVQ and CALFA-KV both compare against it. LITREVIEW.md says why it was chosen over VecInfer,
+- LoopVQ and CALFA-KV both compare against it. The literature review chose it over VecInfer,
   KIVI and CALFA-KV.
 
 **Port.** `kvcluster/tasq.py` ports the released code (github.com/mscheong01/tasq @ 28532bc,
@@ -421,7 +421,7 @@ Submit with `slurm/kvb_submit.sh tasq`.
   - its joint Gauss-Newton calibration is closer to training than to calibration;
   - it reports task accuracy only, on 4B–30B instruct models.
 
-  Worth adding later as "current best" with anchors either off or counted; see LITREVIEW.md.
+  Worth adding later as "current best" with anchors either off or counted; see the literature review.
 
 ## F8: where does the K/V error go, and does training move it?
 

@@ -1,5 +1,5 @@
 #!/bin/bash
-# One-button reproduction of the TPQ vs FSQ KV-cache study (PLAN.md, paper/).
+# One-button reproduction of the TPQ vs FSQ KV-cache study (PLAN.md): every result the paper uses.
 #
 #   ./reproduce.sh [results]       # rebuild every summary, table and figure from results/kvb/*.json (CPU, ~1 min, any machine)
 #   ./reproduce.sh check           # CPU smoke tests with tiny random models (~30 s)
@@ -7,9 +7,10 @@
 #                                          # ending in a CPU job that runs `./reproduce.sh results`
 #   ./reproduce.sh --help          # this text
 #
-# experiments options (defaults reproduce the paper; ~65 GPU-hours from scratch):
-#   --stages LIST        comma-separated subset of: smoke,select,main,followup,posthoc,tasq,f6,f11,f12,analysis
-#                        (default: all; prefetch and the final report always run)
+# experiments options (defaults run exactly what the paper uses; ~50 GPU-hours from scratch):
+#   --stages LIST        comma-separated stages. Default (the paper): smoke,main,followup,posthoc,tasq,f6,viz,speed
+#                        Also available (not in the paper): select,f11,f12,kverr,sink,extras
+#                        Prefetch and the final report always run.
 #   --model NAME         HF model id                          (Qwen/Qwen3-0.6B-Base)
 #   --tokens N           training tokens per run              (15e6)
 #   --lr X               peak learning rate                   (1e-5)
@@ -29,11 +30,11 @@
 #   --dry-run            print the sbatch commands, submit nothing
 #
 # By default every run is redone from scratch and overwrites the committed results/kvb/*.json, so
-# `git diff results/kvb paper` compares the rerun with ours. --resume continues an interrupted rerun:
+# `git diff results` compares the rerun with ours. --resume continues an interrupted rerun:
 # runs whose results exist exit in seconds. A non-default model or learning
 # rate (or a --tag) is added to the run names, so a variant never reuses or overwrites the paper's runs.
-# Variants show up in results/kvb/SUMMARY.md ("All runs"); the paper tables and the F8 / F9 / codebook
-# analyses cover the paper's configuration only. Each option is also an environment variable of
+# Variants show up in results/kvb/SUMMARY.md ("All runs"); the paper tables, the speed runs and the
+# viz / kverr / sink analyses cover the paper's configuration only. Each option is also an environment variable of
 # slurm/kvb_submit.sh (e.g. TOKENS=3e6), for submitting one stage by hand.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -54,10 +55,12 @@ case "$MODE" in
 results)
     step "Summary with paired CIs and each pre-registered rule -> results/kvb/SUMMARY.md"
     py scripts/kvb_report.py
-    step "Paper tables -> paper/tables/*.tex"
+    step "Quality tables -> results/TABLES.md, results/tables/*.tex"
     py scripts/paper_tables.py
-    step "Paper figures (rate, method) -> paper/figures/"
+    step "Figures (rate, method) -> results/figures/"
     py scripts/paper_figures.py
+    step "Speed and memory table and figure -> results/SPEED.md, results/tables/speed.tex, results/figures/speed.*"
+    py scripts/speed_tables.py
     step "Training curves -> results/kvb/figures/train_*.png"
     py scripts/plot_train_curves.py
     # These two read GPU dumps that live in the pool, not in git (made by the experiments mode).
@@ -68,12 +71,12 @@ results)
         step "SKIP F8 figures: $POOL_DIR/kverr/kv_error.pt not found (committed copies kept)"
     fi
     if [ -f "$POOL_DIR/viz/codebook_viz.pt" ]; then
-        step "Codebook and motivation figures -> paper/figures/codebooks_*, motivation_*"
+        step "Codebook and motivation figures -> results/figures/codebooks_*, motivation*"
         KV_POOL="$POOL_DIR" py scripts/codebook_figures.py
     else
         step "SKIP codebook figures: $POOL_DIR/viz/codebook_viz.pt not found (committed copies kept)"
     fi
-    step "Done. Start with results/kvb/SUMMARY.md; paper tables in paper/TABLES.md / paper/tables/."
+    step "Done. Paper tables: results/TABLES.md and results/SPEED.md; every comparison with CIs: results/kvb/SUMMARY.md."
     ;;
 
 check)
@@ -84,7 +87,7 @@ check)
     ;;
 
 experiments)
-    STAGES=smoke,select,main,followup,posthoc,tasq,f6,f11,f12,analysis
+    STAGES=smoke,main,followup,posthoc,tasq,f6,viz,speed
     RESUME=""
     need() { [ $# -ge 2 ] || { echo "reproduce.sh: $1 needs a value" >&2; exit 2; }; }
     while [ $# -gt 0 ]; do
@@ -113,7 +116,7 @@ experiments)
         shift
     done
     for st in ${STAGES//,/ }; do
-        case ,smoke,select,main,followup,posthoc,tasq,f6,f11,f12,analysis, in *",$st,"*) ;;
+        case ,smoke,main,followup,posthoc,tasq,f6,viz,speed,select,f11,f12,kverr,sink,extras, in *",$st,"*) ;;
         *) echo "reproduce.sh: unknown stage '$st' (see --help)" >&2; exit 2 ;; esac
     done
     if [ -n "${EVAL_ARGS:-}${TRAIN_ARGS:-}" ] && [ -z "${TAG:-}" ]; then
@@ -147,16 +150,19 @@ experiments)
     fi
     if want select; then step "Group-size selection (ds=2 vs 4 at 16x) and its recorded decision"; $S select; fi
     if want main; then step "Main grid: fp16 + FSQ and TPQ x ratios x seeds, each followed by RULER"; $S main; fi
-    for st in followup posthoc tasq f6 f11 f12; do
+    for st in followup posthoc tasq f6 f11 f12 extras; do
         if want $st; then step "Stage $st"; $S $st; fi
     done
-    if want analysis; then
-        step "Analyses over finished checkpoints: F8 K/V error, F9 fp16 sink, codebook-figure data"
-        T=t1.5e+07_s0
-        DEP=$(or_dep kvb-fsq_r16_$T kvb-vq_r16_ds4_$T kvb-vq_r16_ds4_frozen_$T kvb-pq_r16_s0 kvb-tasq_g8b8_s0) $S kverr
-        DEP=$(or_dep kvb-fsq_r8_$T kvb-fsq_r16_$T kvb-fsq_r32_$T kvb-vq_r16_ds4_$T) $S sink
-        DEP=$(or_dep kvb-vq_r8_ds2_$T kvb-vq_r16_ds4_$T kvb-vq_r16_ds4_frozen_$T kvb-fsq_r8_$T kvb-pq_r8_s0) $S viz
-    fi
+    # jobs that read finished checkpoints wait for the runs that make them
+    T=t1.5e+07_s0
+    if want viz; then step "Codebook / motivation figure data"
+        DEP=$(or_dep kvb-vq_r8_ds2_$T kvb-vq_r16_ds4_$T kvb-vq_r16_ds4_frozen_$T kvb-fsq_r8_$T kvb-pq_r8_s0) $S viz; fi
+    if want speed; then step "Speed and memory at 16x (one L40S per job)"
+        DEP=$(or_dep kvb-fsq_r16_$T kvb-fsq_r16_L4_$T kvb-vq_r16_ds4_$T kvb-tasq_g8b8_s0) $S speed; fi
+    if want kverr; then step "F8 K/V error dump"
+        DEP=$(or_dep kvb-fsq_r16_$T kvb-vq_r16_ds4_$T kvb-vq_r16_ds4_frozen_$T kvb-pq_r16_s0 kvb-tasq_g8b8_s0) $S kverr; fi
+    if want sink; then step "F9 fp16-sink eval"
+        DEP=$(or_dep kvb-fsq_r8_$T kvb-fsq_r16_$T kvb-fsq_r32_$T kvb-vq_r16_ds4_$T) $S sink; fi
 
     step "Report: ./reproduce.sh results once every job above has ended (CPU)"
     all=$(awk '$2 != "DRY" {print $2}' "$JOBS_FILE" | paste -sd: -)
@@ -166,12 +172,12 @@ experiments)
         echo "kvb-report $id" >> "$JOBS_FILE"
         n=$(wc -l < "$JOBS_FILE" | tr -d ' ')
         printf '\nSubmitted %s jobs (list: %s). Watch with: squeue --me\n' "$n" "$JOBS_FILE"
-        echo "When kvb-report ($id) finishes, results/kvb/SUMMARY.md, paper/tables/ and paper/figures/ are current."
+        echo "When kvb-report ($id) finishes, results/TABLES.md, results/SPEED.md and results/figures/ are current."
     else echo "sbatch -J kvb-report ... --dependency=afterany:<all> slurm/run.sbatch bash reproduce.sh results" >&2; fi
     ;;
 
 -h|--help|help)
-    sed -n 2,36p "$0" | sed 's/^# \{0,1\}//' ;;
+    sed -n 2,37p "$0" | sed 's/^# \{0,1\}//' ;;
 *)
-    sed -n 2,36p "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+    sed -n 2,37p "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac
